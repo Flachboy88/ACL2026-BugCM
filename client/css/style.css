@@ -1241,3 +1241,75 @@ Partie recherche dans Index
     background: var(--surface);
     color: var(--text);
 }
+
+#search_results {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+
+#search_results li + li {
+    border-top: 1px solid var(--border);
+}
+
+.search_empty {
+    padding: 0.6rem 0.85rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.search_result_btn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .15s;
+}
+
+.search_result_btn:hover,
+.search_result_btn:focus-visible {
+    background-color: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    outline: none;
+}
+
+.search_result_btn:focus-visible {
+    box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.search_result_btn.is-selected {
+    background-color: color-mix(in srgb, var(--primary) 20%, var(--surface));
+    font-weight: 500;
+}
+
+.search_recurrence {
+    margin-left: auto;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background-color: var(--surface-alt);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+}
+
+/* Mise en évidence de l'activité sélectionnée dans FullCalendar */
+.fc-event.activite-surlignee {
+    outline: 3px solid #f59e0b;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.3);
+    z-index: 10 !important;
+}

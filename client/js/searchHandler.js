@@ -1,10 +1,45 @@
 const API_URL = "/api/activites/recherche";
+const DELAI_RECHERCHE_MS = 250;
+
+const LIBELLES_FREQUENCE = {
+    quotidien: "Tous les jours",
+    hebdomadaire: "Toutes les semaines",
+    mensuel: "Tous les mois"
+};
+
+let idActiviteSurlignee = null;
 
 /**
- * Recupère les agendas selectionnées depuis index.ejs
+ * Parse une date en évitant l'interprétation UTC par défaut des chaînes "YYYY-MM-DD"
+ */
+function parseDateLocale(valeur) {
+    if (typeof valeur === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valeur)) {
+        return new Date(`${valeur}T00:00:00`);
+    }
+    return new Date(valeur);
+}
+
+/**
+ * Formate le texte de récurrence d'une activité, ou renvoie "" si elle est ponctuelle
+ */
+function formaterRecurrence(act) {
+    if (!act.frequence) return "";
+
+    const libelle = LIBELLES_FREQUENCE[act.frequence] || act.frequence;
+    if (!act.finRecurrence) {
+        return `↻ ${libelle}`;
+    }
+
+    const dateFin = parseDateLocale(act.finRecurrence).toLocaleDateString("fr-FR");
+    return `↻ ${libelle} (jusqu'au ${dateFin})`;
+}
+
+/**
+ * Récupère les IDs des agendas sélectionnés dans le panneau latéral
  */
 function getAgendasSelectionnes(agendaListEl) {
     if (!agendaListEl) return [];
+
     const ids = [];
     agendaListEl.querySelectorAll(".agenda").forEach((div) => {
         const cb = div.querySelector('input[type="checkbox"]');
@@ -18,33 +53,32 @@ function getAgendasSelectionnes(agendaListEl) {
 /**
  * Appelle le backend et gère les codes de retour (200, 400, 401, 404)
  */
-async function rechercherActivites({ q, start, end, idAgendas = [] }) {
+async function rechercherActivites({ q, start, end, idAgendas = [], signal }) {
     const params = new URLSearchParams();
 
     if (q && q.trim() !== "") {
         params.set("q", q.trim());
     }
     if (start) {
-        // Conversion explicite en ISO UTC comme attendu par toUtc() côté serveur
-        params.set("start", new Date(start).toISOString());
+        params.set("start", parseDateLocale(start).toISOString());
     }
     if (end) {
-        params.set("end", new Date(end).toISOString());
+        const finJournee = /^\d{4}-\d{2}-\d{2}$/.test(end)
+            ? new Date(`${end}T23:59:59.999`)
+            : new Date(end);
+        params.set("end", finJournee.toISOString());
     }
     for (const id of idAgendas) {
         params.append("idAgenda", String(id));
     }
 
-    // Conversion en string pour le html
     const queryString = params.toString();
     let url = API_URL;
     if (queryString !== "") {
-        // Cree une string du style : "/activites/recherche?q=r%C3%A9union&idAgenda=1"
         url = `${API_URL}?${queryString}`;
     }
-    
-    // Oblige l'envoi de cookies avec la requête (accesToken)
-    const response = await fetch(url, { credentials: "include" });
+
+    const response = await fetch(url, { credentials: "include", signal });
 
     if (response.status === 401) {
         window.location.href = "/login";
@@ -54,7 +88,6 @@ async function rechercherActivites({ q, start, end, idAgendas = [] }) {
     const data = await response.json();
 
     if (!response.ok) {
-        // Gère 400 ("Période invalide") et 404 ("Agenda introuvable 1")
         throw new Error(data.erreur || "Erreur lors de la recherche");
     }
 
@@ -62,41 +95,110 @@ async function rechercherActivites({ q, start, end, idAgendas = [] }) {
 }
 
 /**
- * Affiche la liste des activités trouvées dans le menu déroulant
+ * Applique ou retire la classe de surbrillance sur les événements FullCalendar
  */
-function afficherResultats(activites, selectEl, wrapperEl) {
-    selectEl.innerHTML = "";
+function appliquerSurlignage(calendar) {
+    if (!calendar) return;
+
+    for (const event of calendar.getEvents()) {
+        const doitEtreSurligne = event.id === idActiviteSurlignee;
+        const estDejaSurligne = event.classNames.includes("activite-surlignee");
+
+        if (doitEtreSurligne && !estDejaSurligne) {
+            event.setProp("classNames", [...event.classNames, "activite-surlignee"]);
+        } else if (!doitEtreSurligne && estDejaSurligne) {
+            event.setProp(
+                "classNames",
+                event.classNames.filter((cls) => cls !== "activite-surlignee")
+            );
+        }
+    }
+}
+
+/**
+ * Déplace la vue du calendrier sur l'activité et la met en évidence
+ */
+function naviguerVersActivite(calendar, act) {
+    if (!calendar) return;
+
+    idActiviteSurlignee = String(act.idActivite);
+    const debut = parseDateLocale(act.debut);
+
+    calendar.gotoDate(debut);
+    appliquerSurlignage(calendar);
+
+    const heures = String(debut.getHours()).padStart(2, "0");
+    const minutes = String(debut.getMinutes()).padStart(2, "0");
+
+    // Exécuté après datesSet() de calendar.js pour ne pas être écrasé par l'heure actuelle
+    setTimeout(() => {
+        calendar.scrollToTime(`${heures}:${minutes}:00`);
+    }, 0);
+}
+
+/**
+ * Affiche la liste des activités trouvées avec un <button> accessible au clavier dans chaque <li>
+ */
+function afficherResultats(activites, listEl, wrapperEl, calendar) {
+    listEl.innerHTML = "";
 
     if (activites.length === 0) {
-        const vide = document.createElement("option");
-        vide.value = "";
+        const vide = document.createElement("li");
+        vide.className = "search_empty";
         vide.textContent = "Aucune activité trouvée";
-        selectEl.appendChild(vide);
+        listEl.appendChild(vide);
         wrapperEl.hidden = false;
         return;
     }
 
-    // Option par défaut pour que la sélection du 1er résultat déclenche bien "change"
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-
-    // Si une seule activité affiche directement sinon placeholder
-    if (activites.length != 1 ){
-        placeholder.textContent = `${activites.length} activité(s) trouvée(s) — choisir...`;
-        selectEl.appendChild(placeholder);
-    }
-
     for (const act of activites) {
-        const item = document.createElement("option");
-        const debutDate = new Date(act.debut);
+        const item = document.createElement("li");
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "search_result_btn";
+
+        if (String(act.idActivite) === idActiviteSurlignee) {
+            bouton.classList.add("is-selected");
+            bouton.setAttribute("aria-current", "true");
+        }
+
+        const debutDate = parseDateLocale(act.debut);
         const dateFormatee = debutDate.toLocaleString("fr-FR", {
             dateStyle: "short",
             timeStyle: "short"
         });
 
-        item.value = act.debut;
-        item.textContent = `${act.titre} — ${dateFormatee}${act.lieu ? ` (${act.lieu})` : ""}`;
-        selectEl.appendChild(item);
+        const titre = document.createElement("strong");
+        titre.textContent = act.titre;
+
+        let texteDetails = ` — ${dateFormatee}`;
+        if (act.lieu) {
+            texteDetails += ` (${act.lieu})`;
+        }
+
+        bouton.append(titre, document.createTextNode(texteDetails));
+
+        const texteRecurrence = formaterRecurrence(act);
+        if (texteRecurrence !== "") {
+            const badge = document.createElement("span");
+            badge.className = "search_recurrence";
+            badge.textContent = texteRecurrence;
+            bouton.appendChild(badge);
+        }
+
+        bouton.addEventListener("click", () => {
+            listEl.querySelectorAll(".search_result_btn.is-selected").forEach((btn) => {
+                btn.classList.remove("is-selected");
+                btn.removeAttribute("aria-current");
+            });
+            bouton.classList.add("is-selected");
+            bouton.setAttribute("aria-current", "true");
+
+            naviguerVersActivite(calendar, act);
+        });
+
+        item.appendChild(bouton);
+        listEl.appendChild(item);
     }
 
     wrapperEl.hidden = false;
@@ -109,21 +211,21 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
     const searchInput = document.getElementById("Recherche");
     const startInput = document.getElementById("search_start");
     const endInput = document.getElementById("search_end");
-    const resultsSelect = document.getElementById("search_results");
+    const resultsList = document.getElementById("search_results");
     const resultsWrapper = document.getElementById("search_results_wrapper");
     const errorContainer = document.getElementById("search_erreur");
     const agendaListEl = document.getElementById(agendaListId);
 
-    if (!searchInput || !resultsSelect || !resultsWrapper) return;
+    if (!searchInput || !resultsList || !resultsWrapper) return;
 
-    // Navigation vers la date choisie dans le dropdown
-    resultsSelect.addEventListener("change", () => {
-        if (!resultsSelect.value) return;
-        if (calendar) {
-            calendar.gotoDate(resultsSelect.value);
-        }
-        resultsWrapper.hidden = true;
-    });
+    // Réapplique le surlignage quand FullCalendar charge les événements d'une nouvelle période
+    if (calendar) {
+        calendar.on("eventsSet", () => appliquerSurlignage(calendar));
+    }
+
+    let debounceTimer = null;
+    let dernierIdRequete = 0;
+    let abortController = null;
 
     const lancerRecherche = async () => {
         const q = searchInput.value;
@@ -133,8 +235,12 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
         if (errorContainer) errorContainer.textContent = "";
 
         if (!q.trim() && !start && !end) {
+            dernierIdRequete += 1;
+            if (abortController) abortController.abort();
             resultsWrapper.hidden = true;
-            resultsSelect.innerHTML = "";
+            resultsList.innerHTML = "";
+            idActiviteSurlignee = null;
+            appliquerSurlignage(calendar);
             return;
         }
 
@@ -142,29 +248,51 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
         const idAgendas = getAgendasSelectionnes(agendaListEl);
 
         if (totalAgendas > 0 && idAgendas.length === 0) {
-            afficherResultats([], resultsSelect, resultsWrapper);
+            dernierIdRequete += 1;
+            if (abortController) abortController.abort();
+            afficherResultats([], resultsList, resultsWrapper, calendar);
             return;
         }
+
+        if (abortController) abortController.abort();
+        abortController = new AbortController();
+        const idRequete = ++dernierIdRequete;
 
         try {
             const activites = await rechercherActivites({
                 q,
                 start,
                 end,
-                idAgendas
+                idAgendas,
+                signal: abortController.signal
             });
 
-            if (activites !== null) {
-                afficherResultats(activites, resultsSelect, resultsWrapper);
-            }
+            if (idRequete !== dernierIdRequete || activites === null) return;
+
+            afficherResultats(activites, resultsList, resultsWrapper, calendar);
         } catch (err) {
+            if (err.name === "AbortError" || idRequete !== dernierIdRequete) return;
             resultsWrapper.hidden = true;
             if (errorContainer) errorContainer.textContent = err.message;
         }
     };
 
-    searchInput.addEventListener("input", lancerRecherche);
-    startInput?.addEventListener("change", lancerRecherche);
-    endInput?.addEventListener("change", lancerRecherche);
-    agendaListEl?.addEventListener("change", lancerRecherche);
+    const planifierRecherche = () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(lancerRecherche, DELAI_RECHERCHE_MS);
+    };
+
+    searchInput.addEventListener("input", planifierRecherche);
+    startInput?.addEventListener("change", () => {
+        clearTimeout(debounceTimer);
+        lancerRecherche();
+    });
+    endInput?.addEventListener("change", () => {
+        clearTimeout(debounceTimer);
+        lancerRecherche();
+    });
+    agendaListEl?.addEventListener("change", () => {
+        clearTimeout(debounceTimer);
+        lancerRecherche();
+    });
 }
