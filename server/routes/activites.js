@@ -146,20 +146,22 @@ router.get("/activites/recherche", function (request, response) {
     }
 
     // Période : on ne garde que les activités qui chevauchent [start, end[
-    const start = toUtc(request.query.start);
-    const end = toUtc(request.query.end);
-    if ((request.query.start !== undefined && start === null) ||
-        (request.query.end !== undefined && end === null)) {
-        return response.status(400).json({ erreur: "Période invalide" });
-    }
-    if (start !== null) {
-        conditions.push("fin > ?");
-        params.push(start);
-    }
-    if (end !== null) {
-        conditions.push("debut < ?");
-        params.push(end);
-    }
+const start = toUtc(request.query.start);
+        const end = toUtc(request.query.end);
+        if ((request.query.start !== undefined && start === null) ||
+            (request.query.end !== undefined && end === null)) {
+            return response.status(400).json({ erreur: "Période invalide" });
+        }
+        if (start !== null) {
+            conditions.push(
+                "(fin > ? OR (frequence IS NOT NULL AND (fin_recurrence IS NULL OR fin_recurrence >= date(?, '-1 day'))))"
+            );
+            params.push(start, start);
+        }
+        if (end !== null) {
+            conditions.push("debut < ?");
+            params.push(end);
+        }
 
     const rows = database.prepare(
         "SELECT * FROM activite WHERE " + conditions.join(" AND ") + " ORDER BY debut"
