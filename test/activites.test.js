@@ -564,6 +564,9 @@ describe("GET /api/activites/recherche", function () {
 
         assert.equal(response.status, 401);
     });
+
+
+    
 });
 describe("Activité sur la journée entière", function () {
     test("crée une activité journée entière avec des dates sans heure", async function () {
