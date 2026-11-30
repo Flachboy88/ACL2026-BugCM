@@ -49,6 +49,19 @@ function toUtc(value) {
     return isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+// Convertit la borne de fin en ISO UTC.
+// Convention : si une date seule ("YYYY-MM-DD") est envoyée, le serveur inclut toute
+// la journée en prenant le lendemain à 00:00:00.000Z (borne supérieure exclusive : debut < end).
+function toEndUtc(value) {
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        const date = new Date(value + "T00:00:00.000Z");
+        if (isNaN(date.getTime())) return null;
+        date.setUTCDate(date.getUTCDate() + 1);
+        return date.toISOString();
+    }
+    return toUtc(value);
+}
+
 // Garde une date sans heure (YYYY-MM-DD) si elle existe vraiment, sinon null
 function toJour(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -108,6 +121,72 @@ function ajouterException(idActivite, date) {
     ).run(idActivite, date);
 }
 
+// Vérifie qu'une activité récurrente a au moins une occurrence qui chevauche [startIso, endIso[
+function touchePeriode(row, startIso, endIso) {
+    if (!row.frequence || (startIso === null && endIso === null)) {
+        return true;
+    }
+
+    const debutInit = new Date(row.debut);
+    const duree = new Date(row.fin).getTime() - debutInit.getTime();
+    const startMs = startIso !== null ? new Date(startIso).getTime() : -Infinity;
+    const endMs = endIso !== null ? new Date(endIso).getTime() : Infinity;
+    const limiteMs = row.fin_recurrence
+        ? new Date(row.fin_recurrence + "T23:59:59.999Z").getTime()
+        : Infinity;
+
+    const jourInitial = debutInit.getUTCDate();
+    let occDebut = new Date(debutInit.getTime());
+    let indexMois = 0;
+
+    // Avance rapide près de startMs pour éviter de parcourir des années d'historique
+    const cibleMs = startMs - duree;
+    if (cibleMs > debutInit.getTime()) {
+        if (row.frequence === "quotidien") {
+            const jours = Math.floor((cibleMs - debutInit.getTime()) / (1000*60*60*24)); // ms dans 1 journée
+            if (jours > 1) occDebut.setUTCDate(occDebut.getUTCDate() + jours - 1);
+        } else if (row.frequence === "hebdomadaire") {
+            const semaines = Math.floor((cibleMs - debutInit.getTime()) / (7 * 1000*60*60*24)); // ms dans une semaine
+            if (semaines > 1) occDebut.setUTCDate(occDebut.getUTCDate() + (semaines - 1) * 7);
+        } else if (row.frequence === "mensuel") {
+            const cibleDate = new Date(cibleMs);
+            const ecart = (cibleDate.getUTCFullYear() - debutInit.getUTCFullYear()) * 12
+                + (cibleDate.getUTCMonth() - debutInit.getUTCMonth());
+            indexMois = Math.max(0, ecart - 1);
+        }
+    }
+
+    while (true) {
+        if (row.frequence === "mensuel") {
+            occDebut = new Date(Date.UTC(
+                debutInit.getUTCFullYear(),
+                debutInit.getUTCMonth() + indexMois,
+                jourInitial,
+                debutInit.getUTCHours(),
+                debutInit.getUTCMinutes(),
+                debutInit.getUTCSeconds(),
+                debutInit.getUTCMilliseconds()
+            ));
+            indexMois += 1;
+            if (occDebut.getUTCDate() !== jourInitial) continue;
+        }
+
+        const occDebutMs = occDebut.getTime();
+        if (occDebutMs >= endMs || occDebutMs > limiteMs) {
+            return false;
+        }
+        if (occDebutMs + duree > startMs) {
+            return true;
+        }
+
+        if (row.frequence === "quotidien") {
+            occDebut.setUTCDate(occDebut.getUTCDate() + 1);
+        } else if (row.frequence === "hebdomadaire") {
+            occDebut.setUTCDate(occDebut.getUTCDate() + 7);
+        }
+    }
+}
+
 /**
  * Recherche dans les activités accessibles (ses agendas + agendas partagés)
  * GET /activites/recherche?q=...&start=...&end=...&idAgenda=...
@@ -147,14 +226,16 @@ router.get("/activites/recherche", function (request, response) {
 
     // Période : on ne garde que les activités qui chevauchent [start, end[
     const start = toUtc(request.query.start);
-    const end = toUtc(request.query.end);
+    const end = toEndUtc(request.query.end);
     if ((request.query.start !== undefined && start === null) ||
         (request.query.end !== undefined && end === null)) {
         return response.status(400).json({ erreur: "Période invalide" });
     }
     if (start !== null) {
-        conditions.push("fin > ?");
-        params.push(start);
+        conditions.push(
+            "(fin > ? OR (frequence IS NOT NULL AND (fin_recurrence IS NULL OR fin_recurrence >= date(?, '-1 day'))))"
+        );
+        params.push(start, start);
     }
     if (end !== null) {
         conditions.push("debut < ?");
@@ -164,7 +245,11 @@ router.get("/activites/recherche", function (request, response) {
     const rows = database.prepare(
         "SELECT * FROM activite WHERE " + conditions.join(" AND ") + " ORDER BY debut"
     ).all(...params);
-    response.json(rows.map(toJson));
+
+    const filtrees = rows.filter(function (row) {
+        return touchePeriode(row, start, end);
+    });
+    response.json(filtrees.map(toJson));
 });
 
 /**
