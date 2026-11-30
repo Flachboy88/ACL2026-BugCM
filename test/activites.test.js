@@ -564,9 +564,78 @@ describe("GET /api/activites/recherche", function () {
 
         assert.equal(response.status, 401);
     });
+});
 
+describe("GET /api/activites/recherche : filtre de dates", function () {
+    let cookieDates;
 
-    
+    // Renvoie les titres trouvés par la recherche pour la période donnée
+    async function titresTrouves(periode) {
+        const response = await requete(url, "/api/activites/recherche?" + periode, { cookie: cookieDates });
+        const activites = await response.json();
+        return activites.map(function (a) { return a.titre; });
+    }
+
+    before(async function () {
+        cookieDates = await creerUtilisateur(url);
+        const agenda = await creerAgenda(url, cookieDates, "Dates");
+        const routeActivites = "/api/agendas/" + agenda.idAgenda + "/activites";
+
+        // Sport chaque lundi depuis le 07/09/2026
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: {
+                titre: "Sport",
+                debut: "2026-09-07T16:00:00Z",
+                fin: "2026-09-07T17:00:00Z",
+                frequence: "hebdomadaire"
+            }
+        });
+        // Série terminée fin octobre : ne doit plus sortir en décembre
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: {
+                titre: "Piscine",
+                debut: "2026-09-08T18:00:00Z",
+                fin: "2026-09-08T19:00:00Z",
+                frequence: "hebdomadaire",
+                finRecurrence: "2026-10-31"
+            }
+        });
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: { titre: "Concert", debut: "2026-12-20T15:00:00Z", fin: "2026-12-20T16:00:00Z" }
+        });
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: { titre: "Anniversaire", debut: "2026-12-20", fin: "2026-12-21", journeeEntiere: true }
+        });
+    });
+
+    test("trouve une activité récurrente commencée avant la période", async function () {
+        const titres = await titresTrouves("start=2026-12-01&end=2026-12-31");
+
+        assert.ok(titres.includes("Sport"));
+        assert.ok(!titres.includes("Piscine"));
+    });
+
+    test("inclut le dernier jour de la période", async function () {
+        const titres = await titresTrouves("start=2026-12-15&end=2026-12-20");
+
+        assert.ok(titres.includes("Concert"));
+        assert.ok(titres.includes("Anniversaire"));
+    });
+
+    test("gère une période d'un seul jour", async function () {
+        assert.deepEqual(await titresTrouves("start=2026-12-20&end=2026-12-20"), ["Anniversaire", "Concert"]);
+        // Le 21/12 est un lundi : seule l'occurrence du Sport tombe ce jour-là
+        assert.deepEqual(await titresTrouves("start=2026-12-21&end=2026-12-21"), ["Sport"]);
+        assert.deepEqual(await titresTrouves("start=2026-12-22&end=2026-12-22"), []);
+    });
 });
 describe("Activité sur la journée entière", function () {
     test("crée une activité journée entière avec des dates sans heure", async function () {
