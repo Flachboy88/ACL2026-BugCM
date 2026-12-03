@@ -1150,6 +1150,7 @@ a.bouton {
     text-align: center;
 }
 
+#agenda_modal select,
 #activite_modal select,
 #activite_modal textarea,
 #agenda_modal textarea,

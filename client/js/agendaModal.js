@@ -8,6 +8,7 @@ const descriptionInput = document.getElementById('agenda_modal_description');
 const erreurText = document.getElementById('agenda_modal_erreur');
 const cancelButton = document.getElementById('agenda_modal_annuler');
 const deleteButton = document.getElementById('agenda_modal_supprimer');
+const email = document.getElementById('agenda_modal_share_agenda');
 
 // Agenda being edited and callbacks to run once the server accepted the change / the deletion
 let editedId = null;
@@ -33,6 +34,7 @@ export function openAgendaModal(agenda, onSavedCallback, onDeletedCallback) {
 // Save with PUT; on success the window closes and the caller refreshes the panel and the calendar
 form.addEventListener('submit', async function (event) {
     event.preventDefault(); // otherwise the browser reloads the page
+
     const body = {
         nom: nomInput.value,
         couleur: couleurInput.value,
@@ -45,6 +47,22 @@ form.addEventListener('submit', async function (event) {
         body: JSON.stringify(body)
     });
     const donnees = await reponse.json();
+
+    if (email.value.trim()) {
+        const responseShare = await fetch(`/api/agendas/${donnees.idAgenda}/partages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('agenda_modal_share_agenda').value,
+                droit: document.getElementById('agenda_modal_rights').value
+            })
+        });
+        if (!responseShare.ok) {
+            const donneesShare = await responseShare.json();
+            erreurText.textContent = donneesShare.erreur + ". Veuillez réessayer";
+            return; //keep modal open to see error
+        }
+    }
 
     // On error the window stays open with the server message
     if (!reponse.ok) {
