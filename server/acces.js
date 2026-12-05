@@ -6,12 +6,15 @@ import database from "./database.js";
 
 // All agendas a user can see: their own (right 'proprietaire') plus the ones shared with them
 // and accepted (a share still 'en_attente' gives no access).
+// For shared agendas, also gives the owner's name and email (NULL for my own agendas).
 export function agendasAccessibles(idUtilisateur) {
     return database.prepare(
-        "SELECT a.*, 'proprietaire' AS droit FROM agenda a WHERE a.id_utilisateur = ? " +
+        "SELECT a.*, 'proprietaire' AS droit, NULL AS nom_proprietaire, NULL AS email_proprietaire " +
+        "FROM agenda a WHERE a.id_utilisateur = ? " +
         "UNION ALL " +
-        "SELECT a.*, p.droit AS droit FROM agenda a " +
+        "SELECT a.*, p.droit AS droit, u.nom AS nom_proprietaire, u.email AS email_proprietaire FROM agenda a " +
         "JOIN partage p ON p.id_agenda = a.id_agenda " +
+        "JOIN utilisateur u ON u.id_utilisateur = a.id_utilisateur " +
         "WHERE p.id_utilisateur = ? AND p.etat = 'accepte' " +
         "ORDER BY nom"
     ).all(idUtilisateur, idUtilisateur);

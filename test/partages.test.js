@@ -80,6 +80,20 @@ describe("POST /api/agendas/:idAgenda/partages", function () {
         assert.equal(recu.droit, "ecriture");
     });
 
+    test("l'agenda partagé indique son propriétaire chez le destinataire", async function () {
+        const alice = await creerUtilisateur("Alice");
+        const bob = await creerUtilisateur("Bob");
+        const agenda = await creerAgenda(url, alice.cookie, "Partagé par Alice");
+
+        await partager(alice.cookie, agenda.idAgenda, bob.email, "lecture");
+        await accepterPartage(url, bob.cookie, agenda.idAgenda);
+
+        const agendasBob = await agendasDe(bob.cookie);
+        const recu = agendasBob.find(function (a) { return a.idAgenda === agenda.idAgenda; });
+        assert.equal(recu.proprietaire.nom, "Alice");
+        assert.equal(recu.proprietaire.email, alice.email);
+    });
+
     test("le propriétaire voit ses propres agendas avec le droit 'proprietaire'", async function () {
         const alice = await creerUtilisateur("Alice");
         const agenda = await creerAgenda(url, alice.cookie, "À moi");
@@ -87,6 +101,7 @@ describe("POST /api/agendas/:idAgenda/partages", function () {
         const agendas = await agendasDe(alice.cookie);
         const recu = agendas.find(function (a) { return a.idAgenda === agenda.idAgenda; });
         assert.equal(recu.droit, "proprietaire");
+        assert.equal(recu.proprietaire, null);
     });
 
     test("repartager avec un droit différent met à jour (200), sans doublon", async function () {
