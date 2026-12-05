@@ -77,3 +77,17 @@ export async function creerAgenda(url, cookie, nom = "Cours") {
     }
     return response.json();
 }
+
+
+// Le destinataire accepte le partage de l'agenda : sinon l'agenda partagé reste en attente
+export async function accepterPartage(url, cookie, idAgenda) {
+    const response = await requete(url, "/api/agendas/" + idAgenda + "/partages/moi", {
+        method: "PATCH",
+        cookie: cookie,
+        body: { etat: "accepte" }
+    });
+    if (response.status !== 200) {
+        throw new Error("Acceptation du partage impossible : " + response.status);
+    }
+    return response.json();
+}

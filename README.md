@@ -129,7 +129,7 @@ Les tables sont créées et modifiées par des **migrations** (fichiers SQL num�
 
 - [ ] Rendez-vous récurrents *(backend fait)*
 - [ ] Recherche de rendez-vous par différents critères *(backend fait, front en cours)*
-- [x] Partage d'agendas entre utilisateurs (et annulation du partage)
+- [x] Partage d'agendas entre utilisateurs (acceptation, refus et annulation du partage)
 - [ ] Import / export d'un agenda (format à définir)
 
 ### Fonctionnalités supplémentaires
@@ -175,12 +175,14 @@ Toutes les routes `/api/...` demandent d'être connecté : sinon elles réponden
 
 ### Partage d'agendas
 
-Seul le propriétaire gère les partages de son agenda. Un destinataire peut retirer son propre accès.
+Seul le propriétaire gère les partages de son agenda. Un nouveau partage est créé « en attente » : l'agenda n'apparaît chez le destinataire qu'une fois accepté. Il peut aussi la refuser : le partage reste, sans accès, et le propriétaire peut le relancer en repartageant.
 
 | Méthode | Route | Description |
 |---|---|---|
-| `POST` | `/api/agendas/:idAgenda/partages` | Partage l'agenda avec un utilisateur (`email`, `droit` : `lecture` ou `ecriture`), ou met à jour son droit |
+| `POST` | `/api/agendas/:idAgenda/partages` | Partage l'agenda avec un utilisateur (`email`, `droit` : `lecture` ou `ecriture`), ou met à jour son droit (relance un partage refusé) |
 | `GET` | `/api/agendas/:idAgenda/partages` | Liste les partages de l'agenda (propriétaire uniquement) |
+| `GET` | `/api/partages/en-attente` | Liste les partages en attente pour l'utilisateur connecté (agenda, propriétaire, droit) |
+| `PATCH` | `/api/agendas/:idAgenda/partages/moi` | Répond au partage reçu sur cet agenda (`etat` : `accepte` ou `refuse`) ; `404` sans partage, `409` si accepté → refusé ou refusé → accepté |
 | `DELETE` | `/api/agendas/:idAgenda/partages/:idUtilisateur` | Retire un partage (le propriétaire, ou l'utilisateur lui-même) |
 
 ### Pages Web

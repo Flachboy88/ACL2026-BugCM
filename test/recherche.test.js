@@ -1,7 +1,7 @@
 // Tests de la recherche d'activités (#94) : mots-clés, filtres et droits d'accès
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { demarrerServeur, requete, creerUtilisateur, creerAgenda, lireCookie } from "./helpers.js";
+import { demarrerServeur, requete, creerUtilisateur, creerAgenda, lireCookie, accepterPartage } from "./helpers.js";
 
 const { url, arreter } = await demarrerServeur();
 
@@ -163,7 +163,7 @@ describe("Recherche et droits d'accès", function () {
         await requete(url, "/api/agendas/" + agendaAlice.idAgenda + "/partages", {
             method: "POST", cookie: alice.cookie, body: { email: bob.email, droit: "lecture" }
         });
-
+        await accepterPartage(url, bob.cookie, agendaAlice.idAgenda);
         const activites = await rechercher(bob.cookie, "?q=partagé");
         assert.equal(activites.length, 1);
         assert.equal(activites[0].titre, "Partagé");

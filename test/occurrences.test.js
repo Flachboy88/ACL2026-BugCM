@@ -1,7 +1,7 @@
 // Tests de la modification / suppression d'une seule occurrence d'une activité récurrente
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { demarrerServeur, requete, creerUtilisateur, creerAgenda, lireCookie } from "./helpers.js";
+import { demarrerServeur, requete, creerUtilisateur, creerAgenda, lireCookie, accepterPartage } from "./helpers.js";
 import database from "../server/database.js";
 
 const { url, arreter } = await demarrerServeur();
@@ -225,6 +225,7 @@ describe("Occurrences et droits d'accès", function () {
             cookie: cookieAlice,
             body: { email: "bob.occurrences@test.fr", droit: "lecture" }
         });
+        await accepterPartage(url, cookieBob, agendaPartage.idAgenda);
         const serie = await (await requete(url, "/api/agendas/" + agendaPartage.idAgenda + "/activites", {
             method: "POST",
             cookie: cookieAlice,
