@@ -1,4 +1,4 @@
-import { openCreateModal, openEditModal } from './activityModal.js';
+import { openCreateModal, openEditModal, addDays, toAllDay } from './activityModal.js';
 import { openAgendaModal } from './agendaModal.js';
 
 
@@ -34,6 +34,7 @@ function transformEvent(activite) {
     title: activite.titre,
     start: activite.debut,
     end: activite.fin,
+    allDay: activite.journeeEntiere === true,
     extendedProps: {
       lieu: activite.lieu,
       description: activite.description,
@@ -48,12 +49,18 @@ function transformEvent(activite) {
     event.end = activite.fin;
     return event;
   }
-  const debut = new Date(activite.debut);
-  event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: toLocalIso(debut) };
+  if (event.allDay) {
+    event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: activite.debut };
+    event.duration = { days: Math.round((new Date(activite.fin) - new Date(activite.debut)) / 86400000) };
+  }
+  else {
+    const debut = new Date(activite.debut);
+    event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: toLocalIso(debut) };
+    event.duration = { milliseconds: new Date(activite.fin) - debut };
+  }
   if (activite.finRecurrence) {
     event.rrule.until = `${activite.finRecurrence}T23:59:59`;
   }
-  event.duration = { milliseconds: new Date(activite.fin) - debut };
   event.editable = false;
   return event;
 }
@@ -76,6 +83,7 @@ function getCheckedAgendas() {
  */
 function handleSelect(info) {
   const calendar = info.view.calendar;
+  console.log('select', info.start, info.end, info.allDay, toAllDay(info.start, info.end));
   calendar.unselect();
 
   const agendas = getCheckedAgendas();
@@ -83,7 +91,8 @@ function handleSelect(info) {
     alert("Créez ou cochez d'abord un agenda");
     return;
   }
-  openCreateModal(calendar, info.start, info.end, agendas);
+  const allDay = info.allDay || toAllDay(info.start, info.end);
+  openCreateModal(calendar, info.start, info.end, agendas, allDay);
 }
 
 /**
@@ -99,10 +108,23 @@ function handleEventClick(info) {
  */
 async function saveMovedActivity(info) {
   const event = info.event;
+
+  const allDay = event.allDay || toAllDay(event.start, event.end);
+  let deb, fin;
+  if (allDay) {
+    deb = event.startStr.slice(0, 10);
+    fin = event.end ? event.endStr.slice(0, 10) : addDays(deb, 1);
+  }
+  else{
+    deb = event.start.toISOString();
+    fin = (event.end ?? new Date(event.start.getTime() + 3600000)).toISOString(); // default 1 h
+  }
+
   const body = {
     titre: event.title,
-    debut: event.start.toISOString(),
-    fin: event.end.toISOString(),
+    journeeEntiere: allDay,
+    debut: deb,
+    fin: fin,
     lieu: event.extendedProps.lieu,
     description: event.extendedProps.description
   };
@@ -117,6 +139,9 @@ async function saveMovedActivity(info) {
     info.revert();
     alert("Déplacement impossible");
   }
+  if (allDay && !event.allDay) {
+    info.view.calendar.refetchEvents();
+  }
 }
 
 
@@ -129,10 +154,10 @@ const DAY_FORMAT = isMobile => ({ weekday: isMobile ? 'short' : 'long', day: 'nu
 
 
 function renderEventContext(eventInfo){
-  const { title, extendedProps} = eventInfo.event ; 
-  const { lieu, description} = extendedProps ; 
+  const { title, extendedProps} = eventInfo.event;
+  const { lieu, description} = extendedProps;
 
-  // Renvoie le HTML avec Titre + Lieu + Description 
+  // Renvoie le HTML avec Titre + Lieu + Description
   return {
     html: `
       <div class="fc-event-main-frame">
