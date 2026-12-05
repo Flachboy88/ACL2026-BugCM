@@ -7,3 +7,6 @@ Thumbs.db
 
 # Local database (each developer has their own)
 data/
+
+# https certioficate
+certs/
