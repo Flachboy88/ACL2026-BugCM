@@ -161,7 +161,7 @@ Toutes les routes `/api/...` demandent d'être connecté : sinon elles réponden
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET` | `/api/agendas` | Liste les agendas de l'utilisateur (les siens + ceux partagés avec lui), avec son `droit` sur chacun et `parDefaut` (`true` pour « Mon agenda ») |
+| `GET` | `/api/agendas` | Liste les agendas de l'utilisateur (les siens + ceux partagés avec lui), avec son `droit` sur chacun et `parDefaut` (`true` pour « Mon agenda ») et `proprietaire` (`nom`, `email`) pour un agenda partagé avec lui (`null` pour les siens) |
 | `POST` | `/api/agendas` | Crée un agenda (`nom`, `couleur` au format `#RRGGBB`, `description` facultative) |
 | `PUT` | `/api/agendas/:idAgenda` | Modifie un de ses agendas (mêmes champs) |
 | `DELETE` | `/api/agendas/:idAgenda` | Supprime un de ses agendas avec ses activités et ses partages (`403` pour l'agenda par défaut) |
@@ -180,7 +180,7 @@ Seul le propriétaire gère les partages de son agenda. Un nouveau partage est c
 | Méthode | Route | Description |
 |---|---|---|
 | `POST` | `/api/agendas/:idAgenda/partages` | Partage l'agenda avec un utilisateur (`email`, `droit` : `lecture` ou `ecriture`), ou met à jour son droit (relance un partage refusé) |
-| `GET` | `/api/agendas/:idAgenda/partages` | Liste les partages de l'agenda (propriétaire uniquement) |
+| `GET` | `/api/agendas/:idAgenda/partages` | Liste les partages de l'agenda avec l'`email`, le `droit` et l'`etat` de chacun (propriétaire uniquement) |
 | `GET` | `/api/partages/en-attente` | Liste les partages en attente pour l'utilisateur connecté (agenda, propriétaire, droit) |
 | `PATCH` | `/api/agendas/:idAgenda/partages/moi` | Répond au partage reçu sur cet agenda (`etat` : `accepte` ou `refuse`) ; `404` sans partage, `409` si accepté → refusé ou refusé → accepté |
 | `DELETE` | `/api/agendas/:idAgenda/partages/:idUtilisateur` | Retire un partage (le propriétaire, ou l'utilisateur lui-même) |
