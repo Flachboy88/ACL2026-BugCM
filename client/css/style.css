@@ -854,6 +854,14 @@ a.bouton {
 
 .agenda label {
     margin: 0;
+    flex: 1;                 /* takes the free space: the pencil ends up on the right */
+    min-width: 0;
+    overflow-wrap: anywhere; /* a long name goes to the next line instead of pushing the pencil */
+}
+
+.agenda_edit {
+    flex-shrink: 0;
+    margin-left: auto;
 }
 
 .agenda input,
