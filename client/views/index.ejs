@@ -67,7 +67,17 @@
                 </div>
                 <h2 id="calendar_month"></h2>
                 <div id="search_container" class="search_wrapper">
-                    <input type="search" id="Recherche" placeholder="Rechercher une activité">
+                     <div class="search_field">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
+                        </svg>
+                        <input type="search" id="Recherche" placeholder="Rechercher une activité"
+                               aria-label="Rechercher une activité" aria-controls="search_results" autocomplete="off">
+                    </div>
+                    <div id="search_dates_resume" class="search_resume" hidden>
+                        <button type="button" class="search_resume_texte"></button>
+                        <button type="button" class="search_resume_effacer" aria-label="Effacer les dates">✕</button>
+                    </div>
                     <div class="search_dates">
                         <label>
                             <span>Du</span>
@@ -79,9 +89,9 @@
                         </label>
                     </div>
 
-                    <p id="search_erreur" class="erreur"></p>
+                    <p id="search_erreur" class="erreur" role="alert"></p>
                     <div id="search_results_wrapper" hidden>
-                        <span>Résultats :</span>
+                        <p id="search_count" class="search_count" aria-live="polite"></p>
                         <ul id="search_results"></ul>
                     </div>
                 </div>

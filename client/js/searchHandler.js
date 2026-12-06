@@ -141,6 +141,12 @@ function naviguerVersActivite(calendar, act) {
  */
 function afficherResultats(activites, listEl, wrapperEl, calendar) {
     listEl.innerHTML = "";
+    const compteur = document.getElementById("search_count");
+    if (compteur) {
+        compteur.textContent = activites.length === 0 ? ""
+            : `${activites.length} résultat${activites.length > 1 ? "s" : ""}`;
+        compteur.hidden = activites.length === 0;
+    }
 
     if (activites.length === 0) {
         const vide = document.createElement("li");
@@ -163,20 +169,21 @@ function afficherResultats(activites, listEl, wrapperEl, calendar) {
         }
 
         const debutDate = parseDateLocale(act.debut);
-        const dateFormatee = debutDate.toLocaleString("fr-FR", {
-            dateStyle: "short",
-            timeStyle: "short"
-        });
 
-        const titre = document.createElement("strong");
+        const optionsDate = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
+        if (!act.journeeEntiere) Object.assign(optionsDate, { hour: "2-digit", minute: "2-digit" });
+        let dateFormatee = debutDate.toLocaleString("fr-FR", optionsDate);
+        if (act.journeeEntiere) dateFormatee += " · Journée entière";
+
+        const titre = document.createElement("span");
+        titre.className = "search_result_titre";
         titre.textContent = act.titre;
 
-        let texteDetails = ` — ${dateFormatee}`;
-        if (act.lieu) {
-            texteDetails += ` (${act.lieu})`;
-        }
+        const meta = document.createElement("span");
+        meta.className = "search_result_meta";
+        meta.textContent = act.lieu ? `${dateFormatee} · ${act.lieu}` : dateFormatee;
 
-        bouton.append(titre, document.createTextNode(texteDetails));
+        bouton.append(titre, meta);
 
         const texteRecurrence = formaterRecurrence(act);
         if (texteRecurrence !== "") {
@@ -293,6 +300,38 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
     });
     agendaListEl?.addEventListener("change", () => {
         clearTimeout(debounceTimer);
+        lancerRecherche();
+    });
+
+    const fermer = () => { resultsWrapper.hidden = true; };
+    document.addEventListener("click", (e) => {
+        if (!e.target.closest("#search_container")) fermer();
+    });
+    searchInput.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
+    searchInput.addEventListener("focus", () => {
+        if (resultsList.children.length > 0) resultsWrapper.hidden = false;
+    });
+
+    const resume = document.getElementById("search_dates_resume");
+    const formaterCourt = (v) => parseDateLocale(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+
+    const majResumeDates = () => {
+        const debut = startInput?.value, fin = endInput?.value;
+        if (!resume) return;
+        resume.hidden = !debut && !fin;
+        resume.querySelector(".search_resume_texte").textContent =
+            debut && fin ? `${formaterCourt(debut)} → ${formaterCourt(fin)}`
+            : debut ? `À partir du ${formaterCourt(debut)}`
+            : fin ? `Jusqu'au ${formaterCourt(fin)}` : "";
+    };
+    startInput?.addEventListener("change", majResumeDates);
+    endInput?.addEventListener("change", majResumeDates);
+
+    resume?.querySelector(".search_resume_texte").addEventListener("click", () => startInput?.focus());
+    resume?.querySelector(".search_resume_effacer").addEventListener("click", () => {
+        startInput.value = "";
+        endInput.value = "";
+        majResumeDates();
         lancerRecherche();
     });
 }
