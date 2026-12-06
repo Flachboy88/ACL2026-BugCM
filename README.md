@@ -127,8 +127,8 @@ Les tables sont créées et modifiées par des **migrations** (fichiers SQL num�
 
 ### Fonctionnalités avancées
 
-- [ ] Rendez-vous récurrents *(backend fait)*
-- [ ] Recherche de rendez-vous par différents critères *(backend fait, front en cours)*
+- [x] Rendez-vous récurrents
+- [x] Recherche de rendez-vous par différents critères
 - [x] Partage d'agendas entre utilisateurs (acceptation, refus et annulation du partage)
 - [ ] Import / export d'un agenda (format à définir)
 
