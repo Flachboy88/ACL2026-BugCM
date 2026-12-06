@@ -1249,6 +1249,12 @@ a.bouton {
     white-space: nowrap;
 }
 
+.liste_partages .partage_etat {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
 #agenda_modal .liste_partages select {
     width: auto;
     padding: 8px;

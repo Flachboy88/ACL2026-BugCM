@@ -19,6 +19,13 @@ const DROITS = [
     { valeur: 'ecriture', libelle: 'Lecture et Écriture' }
 ];
 
+// Text shown for the state of a share
+const LIBELLES_ETAT = {
+    en_attente: 'En attente',
+    accepte: 'Accepté',
+    refuse: 'Refusé'
+};
+
 // Agenda being edited and callbacks to run once the server accepted the change / the deletion
 let editedId = null;
 let onSaved = null;
@@ -68,7 +75,7 @@ function majPartagesVide() {
     partagesVide.hidden = partagesListe.children.length > 0;
 }
 
-// One line: name, select with the right, bin button to revoke the access
+// One line: name, state of the share, select with the right, bin button to revoke the access
 function creerLignePartage(partage) {
     const ligne = document.createElement('li');
 
@@ -122,7 +129,11 @@ function creerLignePartage(partage) {
         majPartagesVide();
     });
 
-    ligne.append(nom, select, bouton);
+    const etat = document.createElement('span');
+    etat.className = 'partage_etat';
+    etat.textContent = LIBELLES_ETAT[partage.etat] ?? partage.etat;
+
+    ligne.append(nom, etat, select, bouton);
     return ligne;
 }
 
