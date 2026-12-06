@@ -214,7 +214,7 @@ a.bouton {
     font-size: 14px;
 }
 
-//* --- Conteneur droit du header (invitations + profil) --- */
+/* --- Conteneur droit du header (invitations + profil) --- */
 .header_actions {
     grid-column: 3;
     justify-self: end;
