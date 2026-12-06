@@ -11,7 +11,7 @@ export const KEY_PATH = path.join(CERT_FOLDER, "key.pem");
 /**
 * make the list of server ip addresss
 */
-function IPList(){
+export function IPList(){
     const ipList = ["127.0.0.1"];
     for (const interfaces of Object.values(os.networkInterfaces())) {
         for (const iface of interfaces) {

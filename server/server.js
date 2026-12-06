@@ -3,7 +3,8 @@ import "dotenv/config";
 import { createServer as createHttpServer } from "http";
 import app from "./app.js";
 import runMigrations from "./migrations.js";
-import { CERT_PATH, KEY_PATH } from "./setup_certs.js";
+import { CERT_PATH, KEY_PATH, IPList } from "./setup_certs.js";
+import os from "os";
 import fs from "fs";
 import { createServer as createHttpsServer } from "https";
 import net from "net";
@@ -17,9 +18,26 @@ const httpsServer = createHttpsServer({
 }, app);
 
 //HTTP server - redirection
+const HOST = new Set( [
+    "localhost",
+    "::1", os.hostname()].concat(IPList()).map(function (hote) {
+        return hote.toLowerCase();
+    })
+);
+
+// "192.168.1.31:3000" -> "192.168.1.31", "[::1]:3000" -> "::1", en-tête invalide -> null
+function transformHostName(host) {
+    const result = /^(?:\[([0-9A-Fa-f:]+)\]|([A-Za-z0-9.-]+))(?::\d{1,5})?$/.exec(host);
+    if (result === null) {
+        return null;
+    }
+    return (result[1] || result[2]).toLowerCase();
+}
+
 const redirectServer = createHttpServer(function (request, response) {
     const host = request.headers.host;
-    if (typeof host !== "string" || !/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(host)) {
+    const nameHost = typeof host === "string" ? transformHostName(host) : null;
+    if (nameHost === null || !HOST.has(nameHost)) {
         response.writeHead(400).end();
         return;
     }
