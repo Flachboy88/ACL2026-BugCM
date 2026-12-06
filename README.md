@@ -28,7 +28,7 @@ npm install && npm start
 Au démarrage, `npm start` :
 
 1. crée le fichier `.env` avec une clé secrète `SECRET` (utilisée pour signer les jetons de connexion) s'il n'existe pas encore (script `server/setup_env.js`) ;
-2. crée un certificat HTTPS auto-signé dans `certs/` (`cert.pem` et `key.pem`) s'il n'existe pas encore (script `server/setup_cert.js`) ;
+2. crée un certificat HTTPS auto-signé dans `certs/` (`cert.pem` et `key.pem`) s'il n'existe pas encore (script `server/setup_certs.js`) ;
 3. crée ou met à jour la base de données (un fichier SQLite) ;
 4. lance le serveur sur le port **3000** :
    - en local : https://localhost:3000
