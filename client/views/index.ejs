@@ -164,16 +164,23 @@
                 <label for="agenda_modal_description">Description</label>
                 <textarea id="agenda_modal_description" rows="3"></textarea>
             </div>
-            <div class="field">
-                <label for="agenda_modal_share_agenda">Partager avec </label>
-                <input type="email" id="agenda_modal_share_agenda" placeholder="Email (optionnel)">
-            </div>
-            <div class="field">
-                <label for="agenda_modal_rights">Droit de partage</label>
-                <select id="agenda_modal_rights">
-                    <option value="lecture">Lecture seule</option>
-                    <option value="ecriture">Lecture et Écriture</option>
-                </select>
+            <div id="agenda_modal_partage">
+                <div class="field">
+                    <label for="agenda_modal_share_agenda">Partager avec </label>
+                    <input type="email" id="agenda_modal_share_agenda" placeholder="Email (optionnel)">
+                </div>
+                <div class="field">
+                    <label for="agenda_modal_rights">Droit de partage</label>
+                    <select id="agenda_modal_rights">
+                        <option value="lecture">Lecture seule</option>
+                        <option value="ecriture">Lecture et Écriture</option>
+                    </select>
+                </div>
+                <div class="field" id="agenda_modal_partages_bloc">
+                    <label>Partagé avec</label>
+                    <ul id="agenda_modal_partages" class="liste_partages"></ul>
+                    <p id="agenda_modal_partages_vide" class="partages_vide">Cet agenda n'est partagé avec personne.</p>
+                </div>
             </div>
             <p id="agenda_modal_erreur" class="erreur"></p>
             <div class="modal_boutons">

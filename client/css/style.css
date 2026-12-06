@@ -1204,6 +1204,63 @@ a.bouton {
     background-color: var(--error-hover);
 }
 
+/* List of the people an agenda is shared with (edit agenda window) */
+.liste_partages {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.liste_partages li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.liste_partages .partage_nom {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#agenda_modal .liste_partages select {
+    width: auto;
+    padding: 8px;
+    font-size: 14px;
+}
+
+.bouton_retirer_partage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--error);
+    cursor: pointer;
+}
+
+.bouton_retirer_partage:hover {
+    background-color: var(--error);
+    border-color: var(--error);
+    color: var(--primary-text);
+}
+
+.partages_vide {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
 
 /* ==========================================================================
    ACCESSIBILITY (reduced motion)
