@@ -1259,7 +1259,7 @@ a.bouton {
     min-width: 0;
 }
 
-.search_field svg {
+.search_field > svg {
     position: absolute;
     left: 12px;
     top: 50%;
@@ -1482,6 +1482,113 @@ a.bouton {
     .search_recurrence {
         justify-self: start;
         margin-top: 4px;
+    }
+}
+
+/* --- Recherche : espace + panneau plein écran sur mobile --- */
+#calendar_header {
+    margin-bottom: 12px;
+}
+
+#ouvrir_recherche,
+#fermer_recherche {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    #calendar_month {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #ouvrir_recherche,
+    #fermer_recherche {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+        border: none;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+        color: var(--primary);
+        cursor: pointer;
+    }
+
+    #ouvrir_recherche svg,
+    #fermer_recherche svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    #ouvrir_recherche.filtre_actif::after {
+        content: "";
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+
+    /* Panneau fermé */
+    #search_container {
+        display: none;
+    }
+
+    /* Panneau ouvert */
+    body.recherche_ouverte {
+        overflow: hidden;
+    }
+
+    body.recherche_ouverte #calendar_container {
+        isolation: auto;
+    }
+
+    body.recherche_ouverte #ajout_activite {
+        display: none;
+    }
+
+    body.recherche_ouverte #search_container {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 10001;
+        align-content: flex-start;
+        max-width: none;
+        margin: 0;
+        padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+        background: var(--surface);
+        overflow-y: auto;
+    }
+
+    body.recherche_ouverte .search_dates {
+        display: flex;
+    }
+
+    body.recherche_ouverte .search_resume {
+        display: none;
+    }
+
+    body.recherche_ouverte #search_results_wrapper {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    body.recherche_ouverte #search_results {
+        max-height: none;
+    }
+
+    body.recherche_ouverte .search_result_btn {
+        padding: 14px 4px;
     }
 }
 

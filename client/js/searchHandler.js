@@ -8,7 +8,7 @@ const LIBELLES_FREQUENCE = {
 };
 
 let idActiviteSurlignee = null;
-
+let fermerPanneauRecherche = () => {};
 /**
  * Parse une date en évitant l'interprétation UTC par défaut des chaînes "YYYY-MM-DD"
  */
@@ -202,6 +202,7 @@ function afficherResultats(activites, listEl, wrapperEl, calendar) {
             bouton.setAttribute("aria-current", "true");
 
             naviguerVersActivite(calendar, act);
+            fermerPanneauRecherche();
         });
 
         item.appendChild(bouton);
@@ -305,9 +306,20 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
 
     const fermer = () => { resultsWrapper.hidden = true; };
     document.addEventListener("click", (e) => {
-        if (!e.target.closest("#search_container")) fermer();
+        if (!e.target.closest("#search_container, #ouvrir_recherche")) fermer();
     });
-    searchInput.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
+
+    document.getElementById("search_container")?.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        if (document.body.classList.contains("recherche_ouverte")) {
+            fermerPanneauRecherche();
+            document.getElementById("ouvrir_recherche")?.focus();
+        } else {
+            fermer();
+            searchInput.blur();
+        }
+    });
+
     searchInput.addEventListener("focus", () => {
         if (resultsList.children.length > 0) resultsWrapper.hidden = false;
     });
@@ -332,6 +344,39 @@ export function initSearch(calendar = null, agendaListId = "agenda_list") {
         startInput.value = "";
         endInput.value = "";
         majResumeDates();
+        majIndicateur();
         lancerRecherche();
     });
+
+        // --- Panneau de recherche plein écran (mobile) ---
+    const boutonOuvrir = document.getElementById("ouvrir_recherche");
+    const boutonFermer = document.getElementById("fermer_recherche");
+
+    const ouvrirPanneau = () => {
+        document.body.classList.add("recherche_ouverte");
+        boutonOuvrir?.setAttribute("aria-expanded", "true");
+        searchInput.focus();
+        if (resultsList.children.length > 0) resultsWrapper.hidden = false;
+    };
+
+    fermerPanneauRecherche = () => {
+        if (!document.body.classList.contains("recherche_ouverte")) return;
+        document.body.classList.remove("recherche_ouverte");
+        boutonOuvrir?.setAttribute("aria-expanded", "false");
+    };
+
+    boutonOuvrir?.addEventListener("click", ouvrirPanneau);
+    boutonFermer?.addEventListener("click", () => {
+        fermerPanneauRecherche();
+        boutonOuvrir?.focus();
+    });
+
+    // Point sur la loupe quand un filtre est actif
+    const majIndicateur = () => {
+        const actif = Boolean(searchInput.value.trim() || startInput?.value || endInput?.value);
+        boutonOuvrir?.classList.toggle("filtre_actif", actif);
+    };
+    searchInput.addEventListener("input", majIndicateur);
+    startInput?.addEventListener("change", majIndicateur);
+    endInput?.addEventListener("change", majIndicateur);
 }
