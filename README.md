@@ -28,16 +28,43 @@ npm install && npm start
 Au démarrage, `npm start` :
 
 1. crée le fichier `.env` avec une clé secrète `SECRET` (utilisée pour signer les jetons de connexion) s'il n'existe pas encore (script `server/setup_env.js`) ;
-2. crée ou met à jour la base de données (un fichier SQLite) ;
-3. lance le serveur sur le port **3000** :
-   - en local : http://localhost:3000
-   - depuis une autre machine du réseau local : `http://<IP-de-la-machine-hôte>:3000`
+2. crée un certificat HTTPS auto-signé dans `certs/` (`cert.pem` et `key.pem`) s'il n'existe pas encore (script `server/setup_certs.js`) ;
+3. crée ou met à jour la base de données (un fichier SQLite) ;
+4. lance le serveur sur le port **3000** :
+   - en local : https://localhost:3000
+   - depuis une autre machine du réseau local : `https://<IP-de-la-machine-hôte>:3000`
+
+Une adresse en `http://` est redirigée automatiquement vers `https://` (même port).
 
 Plusieurs clients peuvent utiliser l'application simultanément.
 
-Le fichier `.env` n'est pas dans Git : chacun a le sien sur sa machine.
+Le fichier `.env` et `certs/` ne sont pas dans Git : chacun a les siens sur sa machine.
 
 Base de données, création des tables et dépannage : voir [docs/base-de-donnees.md](docs/base-de-donnees.md).
+
+### Certificat HTTPS
+
+Le certificat généré au démarrage est **auto-signé** : le navigateur affiche un avertissement à la première visite. Il suffit de cliquer sur « Avancé » puis « Continuer vers le site » (une fois par appareil).
+
+Il couvre `localhost`, le nom de la machine et ses adresses IP du moment. Si l'IP de la machine change, supprimer le dossier `certs/` et relancer le serveur.
+
+Pour utiliser un autre certificat, remplacer `certs/cert.pem` et `certs/key.pem` (le serveur ne régénère rien si les deux fichiers existent) :
+
+- avec **openssl** :
+
+  ```bash
+  mkdir -p certs
+  openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 \
+    -keyout certs/key.pem -out certs/cert.pem -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:<IP-de-la-machine-hôte>"
+  ```
+
+- avec **mkcert** (certificat reconnu par le navigateur, sans avertissement sur la machine où il est installé) :
+
+  ```bash
+  mkcert -install
+  mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 127.0.0.1 <IP-de-la-machine-hôte>
+  ```
 
 ### Lancement en mode développement
 
@@ -82,16 +109,18 @@ Un **serveur unique** (Express) assure deux rôles, sur des routes distinctes :
 │   └── views/              # Pages EJS (index, login, register)
 │       └── partials/       # Morceaux de page réutilisés (ex : header)
 ├── server/
-│   ├── server.js           # Point d'entrée : prépare la base puis démarre le serveur (port 3000)
+│   ├── server.js           # Point d'entrée : prépare la base puis démarre le serveur HTTPS (port 3000)
 │   ├── app.js              # Application Express : assemble les middlewares et les routes, sans la démarrer
 │   ├── middlewares/        # Middlewares partagés : auth.js (lecture du jeton, protection des routes)
 │   ├── routes/             # Routes : auth.js (connexion, reset mdp), pages.js (pages EJS), agendas.js, activites.js, partages.js, profil.js
 │   ├── database.js         # Connexion à la base SQLite
 │   ├── migrations.js       # Application des migrations au démarrage
 │   ├── resetDatabase.js    # Effacement de la base locale (npm run db:reset)
-│   └── setup_env.js        # Création du fichier .env avec la clé secrète
+│   ├── setup_env.js        # Création du fichier .env avec la clé secrète
+│   └── setup_certs.js      # Création du certificat HTTPS auto-signé (certs/)
 ├── database/
 │   └── migrations/         # Fichiers SQL numérotés qui créent / modifient les tables
+├── certs/                  # Certificat HTTPS (cert.pem, key.pem), créé au démarrage, pas dans Git
 ├── data/                   # Fichier de la base (agenda.db), créé au démarrage, pas dans Git
 ├── test/                   # Tests automatisés (npm test), un fichier *.test.js par groupe de routes
 ├── docs/                   # Documentation de l'équipe

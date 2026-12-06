@@ -18,7 +18,7 @@ Au démarrage, le serveur :
 
 1. crée le fichier `data/agenda.db` s'il n'existe pas encore ;
 2. applique les **migrations** pas encore appliquées (voir partie 3) ;
-3. écoute sur http://localhost:3000.
+3. écoute sur https://localhost:3000.
 
 Le fichier `data/agenda.db` **n'est pas dans Git** : chacun a sa propre base sur sa machine, avec ses propres données de test.
 Arrêter le serveur ou l'ordinateur ne l'efface pas.
