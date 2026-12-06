@@ -1,4 +1,5 @@
-import { openCreateModal, openEditModal } from './activityModal.js';
+import { openCreateModal, openEditModal, addDays, toAllDay, toDateValue, datesSerie } from './activityModal.js';
+import { demanderPortee } from './recurrenceChoice.js';
 import { openAgendaModal } from './agendaModal.js';
 
 
@@ -34,13 +35,15 @@ function transformEvent(activite) {
     title: activite.titre,
     start: activite.debut,
     end: activite.fin,
+    allDay: activite.journeeEntiere === true,
     extendedProps: {
       lieu: activite.lieu,
       description: activite.description,
       frequence: activite.frequence,
       finRecurrence: activite.finRecurrence,
       debut: activite.debut,
-      fin: activite.fin
+      fin: activite.fin,
+      exceptions: activite.exceptions ?? []
     }
   };
   if ( !activite.frequence ){
@@ -48,13 +51,24 @@ function transformEvent(activite) {
     event.end = activite.fin;
     return event;
   }
-  const debut = new Date(activite.debut);
-  event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: toLocalIso(debut) };
+  if (event.allDay) {
+    event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: activite.debut };
+    event.duration = { days: Math.round((new Date(activite.fin) - new Date(activite.debut)) / 86400000) };
+  }
+  else {
+    const debut = new Date(activite.debut);
+    event.rrule = { freq: RRULE_FREQ[activite.frequence], dtstart: toLocalIso(debut) };
+    event.duration = { milliseconds: new Date(activite.fin) - debut };
+  }
   if (activite.finRecurrence) {
     event.rrule.until = `${activite.finRecurrence}T23:59:59`;
   }
-  event.duration = { milliseconds: new Date(activite.fin) - debut };
-  event.editable = false;
+  // Occurrences deleted or detached from the series: the rrule plugin only skips
+  // an occurrence whose date AND time match, so timed ones get the time of dtstart
+  if (activite.exceptions?.length) {
+    const heure = event.allDay ? '' : event.rrule.dtstart.slice(10);
+    event.exdate = activite.exceptions.map(jour => jour + heure);
+  }
   return event;
 }
 
@@ -76,6 +90,7 @@ function getCheckedAgendas() {
  */
 function handleSelect(info) {
   const calendar = info.view.calendar;
+  console.log('select', info.start, info.end, info.allDay, toAllDay(info.start, info.end));
   calendar.unselect();
 
   const agendas = getCheckedAgendas();
@@ -83,7 +98,8 @@ function handleSelect(info) {
     alert("Créez ou cochez d'abord un agenda");
     return;
   }
-  openCreateModal(calendar, info.start, info.end, agendas);
+  const allDay = info.allDay || toAllDay(info.start, info.end);
+  openCreateModal(calendar, info.start, info.end, agendas, allDay);
 }
 
 /**
@@ -96,19 +112,57 @@ function handleEventClick(info) {
 /**
  * Saves an activity moved or resized at the mouse (no modal window).
  * Sends the whole activity to the PUT route; on failure it is put back in place.
+ * For a recurring activity, asks first: this occurrence (POST .../occurrences) or the whole series (PUT).
  */
 async function saveMovedActivity(info) {
   const event = info.event;
-  const body = {
-    titre: event.title,
-    debut: event.start.toISOString(),
-    fin: event.end.toISOString(),
-    lieu: event.extendedProps.lieu,
-    description: event.extendedProps.description
-  };
+  const props = event.extendedProps;
 
-  const reponse = await fetch(`/api/activites/${event.id}`, {
-    method: 'PUT',
+  const allDay = event.allDay || toAllDay(event.start, event.end);
+  let deb, fin;
+  if (allDay) {
+    deb = event.startStr.slice(0, 10);
+    fin = event.end ? event.endStr.slice(0, 10) : addDays(deb, 1);
+  }
+  else{
+    deb = event.start.toISOString();
+    fin = (event.end ?? new Date(event.start.getTime() + 3600000)).toISOString(); // default 1 h
+  }
+
+  let body = {
+    titre: event.title,
+    journeeEntiere: allDay,
+    debut: deb,
+    fin: fin,
+    lieu: props.lieu,
+    description: props.description
+  };
+  let url = `/api/activites/${event.id}`;
+  let method = 'PUT';
+
+  if (props.frequence) {
+    const portee = await demanderPortee('Déplacer cette occurrence ou toute la série ?');
+    if (portee === null) {
+      info.revert();
+      return;
+    }
+    if (portee === 'occurrence') {
+      url = `/api/activites/${event.id}/occurrences`;
+      method = 'POST';
+      body.date = toDateValue(info.oldEvent.start);
+    } else {
+      // The repetition must be sent again, otherwise the PUT turns the series into a simple activity
+      body = {
+        ...body,
+        ...datesSerie(props.debut, info.oldEvent.start, deb, fin, allDay),
+        frequence: props.frequence,
+        finRecurrence: props.finRecurrence
+      };
+    }
+  }
+
+  const reponse = await fetch(url, {
+    method: method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
@@ -116,6 +170,11 @@ async function saveMovedActivity(info) {
   if (!reponse.ok) {
     info.revert();
     alert("Déplacement impossible");
+    return;
+  }
+  // FullCalendar only moved the dragged occurrence: reload to show the series as saved
+  if (props.frequence || (allDay && !event.allDay)) {
+    info.view.calendar.refetchEvents();
   }
 }
 
@@ -129,10 +188,10 @@ const DAY_FORMAT = isMobile => ({ weekday: isMobile ? 'short' : 'long', day: 'nu
 
 
 function renderEventContext(eventInfo){
-  const { title, extendedProps} = eventInfo.event ; 
-  const { lieu, description} = extendedProps ; 
+  const { title, extendedProps} = eventInfo.event;
+  const { lieu, description} = extendedProps;
 
-  // Renvoie le HTML avec Titre + Lieu + Description 
+  // Renvoie le HTML avec Titre + Lieu + Description
   return {
     html: `
       <div class="fc-event-main-frame">

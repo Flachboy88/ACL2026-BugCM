@@ -4,13 +4,18 @@ import database from "./database.js";
 // This is the single place that knows the access rules: the agendas route, the
 // activites routes and the search (#94) all rely on it instead of rewriting the query.
 
-// All agendas a user can see: their own (right 'proprietaire') plus the ones shared with them.
+// All agendas a user can see: their own (right 'proprietaire') plus the ones shared with them
+// and accepted (a share still 'en_attente' gives no access).
+// For shared agendas, also gives the owner's name and email (NULL for my own agendas).
 export function agendasAccessibles(idUtilisateur) {
     return database.prepare(
-        "SELECT a.*, 'proprietaire' AS droit FROM agenda a WHERE a.id_utilisateur = ? " +
+        "SELECT a.*, 'proprietaire' AS droit, NULL AS nom_proprietaire, NULL AS email_proprietaire " +
+        "FROM agenda a WHERE a.id_utilisateur = ? " +
         "UNION ALL " +
-        "SELECT a.*, p.droit AS droit FROM agenda a " +
-        "JOIN partage p ON p.id_agenda = a.id_agenda WHERE p.id_utilisateur = ? " +
+        "SELECT a.*, p.droit AS droit, u.nom AS nom_proprietaire, u.email AS email_proprietaire FROM agenda a " +
+        "JOIN partage p ON p.id_agenda = a.id_agenda " +
+        "JOIN utilisateur u ON u.id_utilisateur = a.id_utilisateur " +
+        "WHERE p.id_utilisateur = ? AND p.etat = 'accepte' " +
         "ORDER BY nom"
     ).all(idUtilisateur, idUtilisateur);
 }
@@ -27,7 +32,7 @@ export function droitSurAgenda(idUtilisateur, idAgenda) {
         return "proprietaire";
     }
     const partage = database.prepare(
-        "SELECT droit FROM partage WHERE id_agenda = ? AND id_utilisateur = ?"
+        "SELECT droit FROM partage WHERE id_agenda = ? AND id_utilisateur = ? AND etat = 'accepte'"
     ).get(idAgenda, idUtilisateur);
     return partage === undefined ? null : partage.droit;
 }

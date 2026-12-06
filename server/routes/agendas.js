@@ -36,11 +36,16 @@ function toJson(row, droit) {
 }
 
 // Liste des agendas accessibles à l'utilisateur connecté : les siens et ceux partagés avec lui,
-// chacun avec son droit ('proprietaire', 'lecture' ou 'ecriture')
+// chacun avec son droit ('proprietaire', 'lecture' ou 'ecriture').
+// Pour un agenda partagé avec moi, on ajoute son propriétaire (null pour mes agendas)
 router.get("/agendas", function (request, response) {
     const rows = agendasAccessibles(getIdUtilisateur(response));
     response.json(rows.map(function (row) {
-        return toJson(row, row.droit);
+        const agenda = toJson(row, row.droit);
+        agenda.proprietaire = row.droit === "proprietaire"
+            ? null
+            : { idUtilisateur: row.id_utilisateur, nom: row.nom_proprietaire, email: row.email_proprietaire };
+        return agenda;
     }));
 });
 
