@@ -214,7 +214,7 @@ a.bouton {
     font-size: 14px;
 }
 
-/* --- Conteneur droit du header (invitations + profil) --- */
+//* --- Conteneur droit du header (invitations + profil) --- */
 .header_actions {
     grid-column: 3;
     justify-self: end;
@@ -222,6 +222,8 @@ a.bouton {
     align-items: center;
     gap: 10px;
     margin-right: 15px;
+    position: relative;
+    z-index: 10001;
 }
 
 .header_actions .profil_menu {
@@ -235,9 +237,41 @@ a.bouton {
     display: none;
 }
 
-/* --- Bouton et badge d'invitations de partages --- */
+/* --- Profile avatar and inbox button --- */
+.profil_menu,
 .inbox_menu {
     position: relative;
+}
+
+.pastille_profil,
+.pastille_inbox {
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+    border: none;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color .2s;
+}
+
+.pastille_profil:hover,
+.pastille_inbox:hover {
+    background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+}
+
+.pastille_profil svg,
+.pastille_inbox svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .pastille_inbox {
