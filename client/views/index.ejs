@@ -152,6 +152,17 @@
         </form>
     </dialog>
 
+    <!-- Window asking "this occurrence or the whole series" (opened by recurrenceChoice.js) -->
+    <dialog id="choix_recurrence">
+        <h2>Activité récurrente</h2>
+        <p id="choix_recurrence_message"></p>
+        <div class="modal_boutons">
+            <button type="button" id="choix_recurrence_annuler">Annuler</button>
+            <button type="button" id="choix_recurrence_occurrence">Cette occurrence</button>
+            <button type="button" id="choix_recurrence_serie" class="bouton_enregistrer">Toute la série</button>
+        </div>
+    </dialog>
+
     <!-- Window to edit an agenda (opened by agendaModal.js) -->
     <dialog id="agenda_modal">
         <form id="agenda_modal_form">

@@ -1141,7 +1141,8 @@ a.bouton {
 
 #activite_modal,
 #agenda_modal,
-#create_agenda_modal {
+#create_agenda_modal,
+#choix_recurrence {
     width: 420px;
     max-width: calc(100vw - 32px);
     border: none;
@@ -1154,13 +1155,15 @@ a.bouton {
 
 #activite_modal::backdrop,
 #agenda_modal::backdrop,
-#create_agenda_modal::backdrop {
+#create_agenda_modal::backdrop,
+#choix_recurrence::backdrop {
     background: rgba(0, 0, 0, .4);
 }
 
 #activite_modal h2,
 #agenda_modal h2,
-#create_agenda_modal h2 {
+#create_agenda_modal h2,
+#choix_recurrence h2 {
     margin: 0 0 16px;
     font-size: 20px;
     text-align: center;
