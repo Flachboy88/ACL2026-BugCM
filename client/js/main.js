@@ -34,27 +34,9 @@ const agendas = await reponse.json();
 initAgendaPanel(calendar, 'agenda_list', agendas.map(toPanelAgenda));
 initSearch(calendar, 'agenda_list'); // Recherche d'activite
 
-const rafraichirInvitations = initPartagesInbox(async (partage) => {
-    // Valeurs de repli à partir des données de l'invitation (GET /api/partages/en-attente renvoie nomAgenda)
-    let agendaComplet = {
-        idAgenda: partage.idAgenda,
-        nom: partage.nomAgenda,
-        couleur: partage.couleur,
-        description: null,
-        droit: partage.droit,
-        parDefaut: false
-    };
-
-    // Récupère l'objet complet (notamment la description) depuis /api/agendas
-    const rep = await fetch('/api/agendas');
-    if (rep.ok) {
-        const liste = await rep.json();
-        const trouve = liste.find((a) => a.idAgenda === partage.idAgenda);
-        if (trouve) agendaComplet = trouve;
-    }
-
-    addAgendaToPanel(calendar, document.getElementById('agenda_list'), toPanelAgenda(agendaComplet));
-});
+// When an invitation is accepted, the panel is rebuilt from the server.
+// We do not add the agenda by hand: the SSE message would rebuild the panel too and the agenda would appear twice.
+const rafraichirInvitations = initPartagesInbox(rechargerAgendas);
 
 // Rebuilds the agenda panel from the server, keeping the agendas the user had hidden
 async function rechargerAgendas() {
