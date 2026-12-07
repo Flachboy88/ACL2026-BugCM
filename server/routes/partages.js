@@ -1,6 +1,7 @@
 import express from "express";
 import database from "../database.js";
 import { droitSurAgenda } from "../acces.js";
+import { notifierUtilisateur } from "./sse.js";
 
 const router = express.Router();
 
@@ -60,17 +61,19 @@ router.post("/agendas/:idAgenda/partages", function (request, response) {
     const dejaPartage = database.prepare(
         "SELECT droit FROM partage WHERE id_agenda = ? AND id_utilisateur = ?"
     ).get(idAgenda, destinataire.id_utilisateur);
+    const agenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(idAgenda);
     if (dejaPartage !== undefined) {
         database.prepare(
-            "UPDATE partage SET droit = ?, " +
-            "etat = CASE WHEN etat = 'refuse' THEN 'en_attente' ELSE etat END " +
-            "WHERE id_agenda = ? AND id_utilisateur = ?"
+            "UPDATE partage SET droit = ?, etat = CASE WHEN etat = 'refuse' THEN 'en_attente' ELSE etat END WHERE id_agenda = ? AND id_utilisateur = ?"
         ).run(droit, idAgenda, destinataire.id_utilisateur);
+        const typeNotif = dejaPartage.etat === "refuse" ? "shareAgenda" : "updateAgenda";
+        notifierUtilisateur(destinataire.id_utilisateur, { type: typeNotif, nomAgenda: agenda.nom, nomProprio: response.locals.user.username, droit: droit, idAgenda: Number(idAgenda), idUtilisateur: destinataire.id_utilisateur });
         return response.status(200).json(lirePartage(idAgenda, destinataire.id_utilisateur));
     }
     database.prepare(
         "INSERT INTO partage (id_agenda, id_utilisateur, droit, etat) VALUES (?, ?, ?, 'en_attente')"
     ).run(idAgenda, destinataire.id_utilisateur, droit);
+    notifierUtilisateur(destinataire.id_utilisateur, {type: "shareAgenda", nomAgenda: agenda.nom, nomProprio: response.locals.user.username, droit: droit, idAgenda: Number(idAgenda), idUtilisateur: destinataire.id_utilisateur});
     response.status(201).json(lirePartage(idAgenda, destinataire.id_utilisateur));
 });
 
@@ -145,6 +148,12 @@ router.patch("/agendas/:idAgenda/partages/moi", function (request, response) {
     database.prepare(
         "UPDATE partage SET etat = ? WHERE id_agenda = ? AND id_utilisateur = ?"
     ).run(etat, idAgenda, moi);
+    if(partage.etat !== etat){
+        const agenda = database.prepare("SELECT nom, id_utilisateur FROM agenda WHERE id_agenda = ?").get(idAgenda);
+        if(agenda){
+            notifierUtilisateur(agenda.id_utilisateur, { type: "replyShare", etat: etat, idAgenda: Number(idAgenda), nomAgenda: agenda.nom, nomInvite: response.locals.user.username });
+        }
+    }
     response.json(lirePartage(idAgenda, moi));
 });
 
@@ -153,6 +162,7 @@ router.delete("/agendas/:idAgenda/partages/:idUtilisateur", function (request, r
     const idAgenda = request.params.idAgenda;
     const idCible = Number(request.params.idUtilisateur);
     const moi = getIdUtilisateur(response);
+    const agenda = database.prepare("SELECT nom, id_utilisateur FROM agenda WHERE id_agenda = ?").get(idAgenda);
 
     const monDroit = droitSurAgenda(moi, idAgenda);
     const estProprietaire = monDroit === "proprietaire";
@@ -168,6 +178,11 @@ router.delete("/agendas/:idAgenda/partages/:idUtilisateur", function (request, r
     ).run(idAgenda, idCible);
     if (result.changes === 0) {
         return response.status(404).json({ erreur: "Partage introuvable" });
+    }
+    if(estProprietaire){
+        notifierUtilisateur(idCible, {type: "removeShare", idAgenda: Number(idAgenda), nomProprio: response.locals.user.username, nomAgenda: agenda?.nom});
+    } else {
+        notifierUtilisateur(agenda.id_utilisateur, {type: "removeShare", idAgenda: Number(idAgenda), nomInvite: response.locals.user.username, nomAgenda: agenda?.nom});
     }
     response.status(204).end();
 });

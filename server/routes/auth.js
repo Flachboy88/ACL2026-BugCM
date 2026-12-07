@@ -101,10 +101,10 @@ router.post("/register", function (request, response){
     if(!isFilled(userName) || !isFilled(email) || !isFilled(password) || !isFilled(confirmPassword)){
         return response.status(400).json({erreur: "Champs manquants"});
     }
-        if (!isEmailValide(email)) {
+    if(!isEmailValide(email)){
         return response.status(400).json({ erreur: "Email mal formé" });
     }
-    if (!isMdpValide(password)) {
+    if(!isMdpValide(password)){
         return response.status(400).json({ erreur: "Mot de passe mal formé (au moins 8 caractères, 1 lettre et 1 chiffre)" });
     }
     const userExists = database.prepare("SELECT email FROM utilisateur WHERE email = ?").get(email);
