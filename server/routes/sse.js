@@ -49,7 +49,7 @@ export function notifierUtilisateur(userId, payload) {
 }
 
 export function notifierMembresAgenda(agendaId, payload, exclureUserId = null) {
-  const requete = "SELECT id_utilisateur FROM agenda WHERE id_agenda = ? UNION SELECT id_utilisateur FROM partage WHERE id_agenda = ?";
+  const requete = "SELECT id_utilisateur FROM agenda WHERE id_agenda = ? UNION SELECT id_utilisateur FROM partage WHERE id_agenda = ? AND etat = 'accepte'";
   const membres = db.prepare(requete).all(agendaId, agendaId);
   membres.forEach(({ id_utilisateur }) => {
     if(!exclureUserId || id_utilisateur !== exclureUserId){

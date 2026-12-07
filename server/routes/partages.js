@@ -64,11 +64,10 @@ router.post("/agendas/:idAgenda/partages", function (request, response) {
     const agenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(idAgenda);
     if (dejaPartage !== undefined) {
         database.prepare(
-            "UPDATE partage SET droit = ?, " +
-            "etat = CASE WHEN etat = 'refuse' THEN 'en_attente' ELSE etat END " +
-            "WHERE id_agenda = ? AND id_utilisateur = ?"
+            "UPDATE partage SET droit = ?, etat = CASE WHEN etat = 'refuse' THEN 'en_attente' ELSE etat END WHERE id_agenda = ? AND id_utilisateur = ?"
         ).run(droit, idAgenda, destinataire.id_utilisateur);
-        notifierUtilisateur(destinataire.id_utilisateur, {type: "updateAgenda", nomAgenda: agenda.nom, nomProprio: response.locals.user.username, droit: droit, idAgenda: Number(idAgenda)});
+        const typeNotif = dejaPartage.etat === "refuse" ? "shareAgenda" : "updateAgenda";
+        notifierUtilisateur(destinataire.id_utilisateur, { type: typeNotif, nomAgenda: agenda.nom, nomProprio: response.locals.user.username, droit: droit, idAgenda: Number(idAgenda), idUtilisateur: destinataire.id_utilisateur });
         return response.status(200).json(lirePartage(idAgenda, destinataire.id_utilisateur));
     }
     database.prepare(
@@ -149,6 +148,12 @@ router.patch("/agendas/:idAgenda/partages/moi", function (request, response) {
     database.prepare(
         "UPDATE partage SET etat = ? WHERE id_agenda = ? AND id_utilisateur = ?"
     ).run(etat, idAgenda, moi);
+    if(partage.etat !== etat){
+        const agenda = database.prepare("SELECT nom, id_utilisateur FROM agenda WHERE id_agenda = ?").get(idAgenda);
+        if(agenda){
+            notifierUtilisateur(agenda.id_utilisateur, { type: "replyShare", etat: etat, idAgenda: Number(idAgenda), nomAgenda: agenda.nom, nomInvite: response.locals.user.username });
+        }
+    }
     response.json(lirePartage(idAgenda, moi));
 });
 
