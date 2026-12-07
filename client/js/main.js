@@ -1,6 +1,7 @@
 import { createCalendar, initAgendaPanel, addAgendaToPanel, mobile } from './calendar.js';
 import { initSearch } from "./searchHandler.js";
 import { openCreateAgendaModal } from "./createAgendaModal.js";
+import { initPartagesInbox } from "./partagesInbox.js";
 
 function toPanelAgenda(agenda) {
     return {
@@ -32,6 +33,27 @@ const agendas = await reponse.json();
 initAgendaPanel(calendar, 'agenda_list', agendas.map(toPanelAgenda));
 initSearch(calendar, 'agenda_list'); // Recherche d'activite
 
+initPartagesInbox(async (partage) => {
+    // Valeurs de repli à partir des données de l'invitation (GET /api/partages/en-attente renvoie nomAgenda)
+    let agendaComplet = {
+        idAgenda: partage.idAgenda,
+        nom: partage.nomAgenda,
+        couleur: partage.couleur,
+        description: null,
+        droit: partage.droit,
+        parDefaut: false
+    };
+
+    // Récupère l'objet complet (notamment la description) depuis /api/agendas
+    const rep = await fetch('/api/agendas');
+    if (rep.ok) {
+        const liste = await rep.json();
+        const trouve = liste.find((a) => a.idAgenda === partage.idAgenda);
+        if (trouve) agendaComplet = trouve;
+    }
+
+    addAgendaToPanel(calendar, document.getElementById('agenda_list'), toPanelAgenda(agendaComplet));
+});
 
 // Menu burger
 const bt_burger = document.getElementById('burger');

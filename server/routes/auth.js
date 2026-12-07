@@ -24,7 +24,7 @@ function adresseServeur(request) {
     const host = request.get("host");
     // Garde-fou : seulement un nom ou une IP, avec un port éventuel
     if (typeof host !== "string" || !/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(host)) {
-        return "http://localhost:3000";
+        return "https://localhost:3000";
     }
     return request.protocol + "://" + host;
 }

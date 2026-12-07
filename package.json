@@ -25,7 +25,8 @@
     "ejs": "^7.0.1",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "nodemailer": "^10.3.1"
+    "nodemailer": "^10.3.1",
+    "selfsigned": "^5.5.0"
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true
