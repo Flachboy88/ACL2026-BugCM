@@ -10,17 +10,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const importBtn = document.getElementById("bouton_importer_agenda");
 
     // On cherche la liste des agendats déja charger dans #agenda_list .agenda
-    function getAgendas() {
-        const agendas = [];
-        document.querySelectorAll("#agenda_list .agenda").forEach(div => {
-            const label = div.querySelector("label");
-            agendas.push({
-                id: div.id,
-                title: label ? label.textContent.trim() : div.id,
-                droit: div.dataset.droit
-            });
-        });
-        return agendas;
+    async function getAgendas() {
+        const reponse = await fetch("/api/agendas");
+        if (!reponse.ok) {
+            return [];
+        }
+        const agendas = await reponse.json();
+
+        return agendas
+            .filter(agenda => agenda.droit === "proprietaire")
+            .map(agenda => ({
+                id: String(agenda.idAgenda),
+                title: agenda.nom
+            }));
     }
 
 
@@ -33,7 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const option = document.createElement('option');
             option.value = String(element.id);
             option.textContent = element.title;
-            selectAgenda.appendChild(option); 
+            selectAgenda.appendChild(option);
         });
 
         //On remplie un premier agenda
