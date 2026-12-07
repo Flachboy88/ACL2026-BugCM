@@ -9,6 +9,7 @@ import activitesRouter from "./routes/activites.js";
 import partagesRouter from "./routes/partages.js";
 import profilRouter from "./routes/profil.js";
 import exportRouter from "./routes/export.js";
+import importRouter from "./routes/import.js";
 
 const CLIENT_FOLDER = path.join(import.meta.dirname, "..", "client");
 
@@ -31,6 +32,7 @@ app.use("/api", activitesRouter);
 app.use("/api", partagesRouter);
 app.use("/api", profilRouter);
 app.use("/api", exportRouter);
+app.use("/api", importRouter);
 
 // Auth actions (login, register, logout) and EJS pages
 app.use(authRouter);

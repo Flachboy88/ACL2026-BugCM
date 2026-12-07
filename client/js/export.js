@@ -16,7 +16,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const label = div.querySelector("label");
             agendas.push({
                 id: div.id,
-                title: label ? label.textContent.trim() : div.id
+                title: label ? label.textContent.trim() : div.id,
+                droit: div.dataset.droit
             });
         });
         return agendas;
@@ -54,6 +55,23 @@ document.addEventListener("DOMContentLoaded", () => {
         window.location.href = `/api/agendas/${encodeURIComponent(idAgenda)}/export`;
     }
 
+    async function importerAgenda(fichier){
+        const contenu = await fichier.text();
+        const reponse = await fetch("/api/agendas/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: contenu
+        });
+
+        if (!reponse.ok) {
+            afficherErreur("Échec de l'import.");
+            return;
+        }
+        choisirFichierBtn.value = "";
+        window.location.reload();
+
+    }
+
     function afficherErreur(message) {
         if (!erreurEl) return;
         erreurEl.textContent = message;
@@ -86,19 +104,19 @@ document.addEventListener("DOMContentLoaded", () => {
         effacerErreur()
     });
 
-    choisirFichierBtn.addEventListener("change", () => {
+    importBtn.addEventListener("click",async()=>{
+        effacerErreur();
         const fichier = choisirFichierBtn.files?.[0];
-        if (!fichier) {
+        if (!fichier){
+            afficherErreur("Aucun fichier selectionné")
             return;
         }
         if (!fichier.name.endsWith(".calendar")) {
             afficherErreur("Choisis un fichier .calendar.");
             choisirFichierBtn.value = "";
+            return;
         }
-    });
-
-    importBtn.addEventListener("click",()=>{
-        effacerErreur();
+        await importerAgenda(fichier)
     });
 
 

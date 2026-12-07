@@ -33,6 +33,11 @@ router.get("/agendas/:id/export", function (request, response) {
         return response.status(404).json({ erreur: "Agenda introuvable" });
     }
 
+    // Garde-fou : seul le propriétaire peut exporter l'agenda. évite les appels directs 
+    if (agenda.droit !== "proprietaire") {
+        return response.status(403).json({ erreur: "Export interdit pour un agenda partagé" });
+    }
+
     const activites = database
         .prepare("SELECT * FROM activite WHERE id_agenda = ? ORDER BY debut ASC")
         .all(idAgenda);
