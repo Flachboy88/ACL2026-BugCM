@@ -1,6 +1,7 @@
 import express from "express";
 import database from "../database.js";
 import { droitSurAgenda, peutEcrire, agendasAccessibles } from "../acces.js";
+import { notifierMembresAgenda } from "./sse.js";
 
 const router = express.Router();
 
@@ -322,6 +323,8 @@ router.post("/agendas/:idAgenda/activites", function (request, response) {
     
     //Récupération de l'élément crée pour le renvoyer 
     const row = database.prepare("SELECT * FROM activite WHERE id_activite = ?").get(result.lastInsertRowid);
+    const nameAgenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(request.params.idAgenda);
+    notifierMembresAgenda(Number(request.params.idAgenda), {type: "addActivity", nameAgenda: nameAgenda?.nom, titre: row.titre, idAgenda: Number(request.params.idAgenda)}, response.locals.user.id);
     response.status(201).json(toJson(row));
 });
 
@@ -364,6 +367,8 @@ router.put("/activites/:idActivite", function (request, response) {
         request.params.idActivite);
 
     const row = database.prepare("SELECT * FROM activite WHERE id_activite = ?").get(request.params.idActivite);
+    const nameAgenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(activite.id_agenda);
+    notifierMembresAgenda(Number(activite.id_agenda), {type: "modifyActivity", nameAgenda: nameAgenda?.nom, titre: row.titre, idAgenda: Number(activite.id_agenda)}, response.locals.user.id);
     response.json(toJson(row));
 });
 
@@ -383,7 +388,10 @@ router.delete("/activites/:idActivite", function (request, response) {
     if (!peutEcrire(droit)) {
         return response.status(403).json({ erreur: "Droit insuffisant" });
     }
+    const titleActivite = database.prepare("SELECT titre FROM activite WHERE id_activite = ?").get(request.params.idActivite);
     database.prepare("DELETE FROM activite WHERE id_activite = ?").run(request.params.idActivite);
+    const nameAgenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(activite.id_agenda);
+    notifierMembresAgenda(Number(activite.id_agenda), {type: "removeActivity", nameAgenda: nameAgenda?.nom, titre: titleActivite?.titre, idAgenda: Number(activite.id_agenda)}, response.locals.user.id);
     response.status(204).end(); // Succes
 });
 
@@ -395,6 +403,7 @@ router.delete("/activites/:idActivite", function (request, response) {
 router.post("/activites/:idActivite/occurrences", function (request, response) {
     const { date, titre, debut, fin, lieu, description, journeeEntiere } = request.body ?? {};
     const dates = lireDates(debut, fin, journeeEntiere === true);
+    const activite = getAgendaDeActivite(request.params.idActivite);
 
     const erreur = checkActivite(titre, dates.debut, dates.fin);
     if (erreur !== null) {
@@ -424,6 +433,8 @@ router.post("/activites/:idActivite/occurrences", function (request, response) {
     const idNouvelle = detacher();
 
     const row = database.prepare("SELECT * FROM activite WHERE id_activite = ?").get(idNouvelle);
+    const nameAgenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(resultat.activite.id_agenda);
+    notifierMembresAgenda(Number(resultat.activite.id_agenda), {type: "modifyActivity", nameAgenda: nameAgenda?.nom, titre: row.titre, idAgenda: Number(activite.id_agenda)}, response.locals.user.id);
     response.status(201).json(toJson(row));
 });
 
@@ -443,6 +454,8 @@ router.delete("/activites/:idActivite/occurrences/:date", function (request, res
         return response.status(400).json({ erreur: "L'activité n'est pas récurrente" });
     }
     ajouterException(resultat.activite.id_activite, request.params.date);
+    const nameAgenda = database.prepare("SELECT nom FROM agenda WHERE id_agenda = ?").get(resultat.activite.id_agenda);
+    notifierMembresAgenda(Number(resultat.activite.id_agenda), {type: "removeActivity", nameAgenda: nameAgenda?.nom, titre: resultat.activite.titre, idAgenda: Number(resultat.activite.id_agenda)}, response.locals.user.id);
     response.status(204).end();
 });
 
