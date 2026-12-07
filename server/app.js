@@ -8,6 +8,7 @@ import agendasRouter from "./routes/agendas.js";
 import activitesRouter from "./routes/activites.js";
 import partagesRouter from "./routes/partages.js";
 import profilRouter from "./routes/profil.js";
+import exportRouter from "./routes/export.js";
 
 const CLIENT_FOLDER = path.join(import.meta.dirname, "..", "client");
 
@@ -29,6 +30,7 @@ app.use("/api", agendasRouter);
 app.use("/api", activitesRouter);
 app.use("/api", partagesRouter);
 app.use("/api", profilRouter);
+app.use("/api", exportRouter);
 
 // Auth actions (login, register, logout) and EJS pages
 app.use(authRouter);
@@ -37,5 +39,6 @@ app.use(pagesRouter);
 // Assets statiques : seulement css et js (pas views/, sinon les .ejs seraient exposés)
 app.use("/css", express.static(path.join(CLIENT_FOLDER, "css")));
 app.use("/js", express.static(path.join(CLIENT_FOLDER, "js")));
+
 
 export default app;
