@@ -95,7 +95,7 @@ router.post("/agendas/import", function (request, response) {
                 act.lieu ?? null,
                 act.description ?? null,
                 act.frequence ?? null,
-                act.fin_recurrence ?? null
+                act.finRecurrence ?? null
             );
         }
 

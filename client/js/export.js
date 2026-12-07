@@ -18,7 +18,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const agendas = await reponse.json();
 
         return agendas
-            .filter(agenda => agenda.droit === "proprietaire")
             .map(agenda => ({
                 id: String(agenda.idAgenda),
                 title: agenda.nom
@@ -26,8 +25,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
-    function remplirAgendas() {
-        const agendas = getAgendas();
+    async function remplirAgendas() {
+        const agendas = await getAgendas();
         selectAgenda.innerHTML = '';
 
         //On remplie le select avec les différants agendas 
@@ -59,14 +58,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function importerAgenda(fichier){
         const contenu = await fichier.text();
+
+        let donnees;
+        try {
+            donnees = JSON.parse(contenu);
+        } catch (err) {
+            afficherErreur("Ce fichier n'est pas un fichier d'agenda valide.");
+            return;
+        }
+
         const reponse = await fetch("/api/agendas/import", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: contenu
+            body: JSON.stringify(donnees)
         });
 
         if (!reponse.ok) {
-            afficherErreur("Échec de l'import.");
+            const erreur = await reponse.json();
+            afficherErreur(erreur.erreur);
             return;
         }
         choisirFichierBtn.value = "";
@@ -84,12 +93,12 @@ document.addEventListener("DOMContentLoaded", () => {
         erreurEl.textContent = "";  
     }
 
-    ouvrirBtn.addEventListener("click", () => {
+    ouvrirBtn.addEventListener("click", async () => {
         if (menuProfil) menuProfil.hidden = true;
         effacerErreur();
         if (choisirFichierBtn) choisirFichierBtn.value = "";
         module.showModal();
-        remplirAgendas()
+        await remplirAgendas()
     });
     
     fermerBtn.addEventListener("click", () => {

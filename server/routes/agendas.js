@@ -1,6 +1,7 @@
 import express from "express";
 import database from "../database.js";
 import { agendasAccessibles } from "../acces.js";
+import { notifierMembresAgenda } from "./sse.js";
 
 const router = express.Router();
 
@@ -36,11 +37,16 @@ function toJson(row, droit) {
 }
 
 // Liste des agendas accessibles à l'utilisateur connecté : les siens et ceux partagés avec lui,
-// chacun avec son droit ('proprietaire', 'lecture' ou 'ecriture')
+// chacun avec son droit ('proprietaire', 'lecture' ou 'ecriture').
+// Pour un agenda partagé avec moi, on ajoute son propriétaire (null pour mes agendas)
 router.get("/agendas", function (request, response) {
     const rows = agendasAccessibles(getIdUtilisateur(response));
     response.json(rows.map(function (row) {
-        return toJson(row, row.droit);
+        const agenda = toJson(row, row.droit);
+        agenda.proprietaire = row.droit === "proprietaire"
+            ? null
+            : { idUtilisateur: row.id_utilisateur, nom: row.nom_proprietaire, email: row.email_proprietaire };
+        return agenda;
     }));
 });
 
@@ -78,6 +84,7 @@ router.put("/agendas/:idAgenda", function (request, response) {
         return response.status(404).json({ erreur: "Agenda introuvable" });
     }
     const row = database.prepare("SELECT * FROM agenda WHERE id_agenda = ?").get(request.params.idAgenda);
+    notifierMembresAgenda(request.params.idAgenda, { type: "modifyAgenda", idAgenda: Number(request.params.idAgenda), nomAgenda: row.nom }, response.locals.user.id);
     // Seul le propriétaire peut modifier l'agenda (WHERE ... id_utilisateur ci-dessus)
     response.json(toJson(row, "proprietaire"));
 });
@@ -87,7 +94,7 @@ router.put("/agendas/:idAgenda", function (request, response) {
 router.delete("/agendas/:idAgenda", function (request, response) {
     // Seul le propriétaire peut supprimer, pour les autres, l'agenda est « introuvable »
     const agenda = database.prepare(
-        "SELECT par_defaut FROM agenda WHERE id_agenda = ? AND id_utilisateur = ?"
+        "SELECT nom, par_defaut FROM agenda WHERE id_agenda = ? AND id_utilisateur = ?"
     ).get(request.params.idAgenda, getIdUtilisateur(response));
     if (agenda === undefined) {
         return response.status(404).json({ erreur: "Agenda introuvable" });
@@ -95,6 +102,7 @@ router.delete("/agendas/:idAgenda", function (request, response) {
     if (agenda.par_defaut === 1) {
         return response.status(403).json({ erreur: "L'agenda par défaut ne peut pas être supprimé" });
     }
+    notifierMembresAgenda(request.params.idAgenda, { type: "removeAgenda", idAgenda: Number(request.params.idAgenda), nomAgenda: agenda.nom }, response.locals.user.id);
     database.prepare("DELETE FROM agenda WHERE id_agenda = ?").run(request.params.idAgenda);
     response.status(204).end();
 });

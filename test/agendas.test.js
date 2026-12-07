@@ -1,7 +1,7 @@
 // Tests des routes des agendas : GET, POST, PUT et DELETE /api/agendas
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { demarrerServeur, requete, creerUtilisateur, creerAgenda } from "./helpers.js";
+import { demarrerServeur, requete, creerUtilisateur, creerAgenda, accepterPartage } from "./helpers.js";
 
 // Serveur de test pour ce fichier, sur un port libre
 const { url, arreter } = await demarrerServeur();
@@ -292,6 +292,7 @@ describe("DELETE /api/agendas/:idAgenda", function () {
             body: { email: bob.email, droit: "lecture" }
         });
         assert.equal(partage.status, 201);
+        await accepterPartage(url, bob.cookie, agenda.idAgenda);
         assert.ok((await nomsDesAgendas(bob.cookie)).includes("Projet"));
 
         const response = await requete(url, "/api/agendas/" + agenda.idAgenda, { method: "DELETE", cookie: alice.cookie });
@@ -312,6 +313,8 @@ describe("DELETE /api/agendas/:idAgenda", function () {
             cookie: alice.cookie,
             body: { email: bob.email, droit: "ecriture" }
         });
+
+        await accepterPartage(url, bob.cookie, agenda.idAgenda);
 
         const response = await requete(url, "/api/agendas/" + agenda.idAgenda, { method: "DELETE", cookie: bob.cookie });
 

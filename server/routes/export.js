@@ -33,14 +33,18 @@ router.get("/agendas/:id/export", function (request, response) {
         return response.status(404).json({ erreur: "Agenda introuvable" });
     }
 
-    // Garde-fou : seul le propriétaire peut exporter l'agenda. évite les appels directs 
-    if (agenda.droit !== "proprietaire") {
-        return response.status(403).json({ erreur: "Export interdit pour un agenda partagé" });
-    }
 
-    const activites = database
-        .prepare("SELECT * FROM activite WHERE id_agenda = ? ORDER BY debut ASC")
-        .all(idAgenda);
+    const activitesExportees = activites.map(function (activite) {
+        return {
+            titre: activite.titre,
+            debut: activite.debut,
+            fin: activite.fin,
+            lieu: activite.lieu,
+            description: activite.description,
+            frequence: activite.frequence,
+            finRecurrence: activite.fin_recurrence
+        };
+    });
 
     const payload = {
         version: 1,
@@ -49,10 +53,8 @@ router.get("/agendas/:id/export", function (request, response) {
             nom: agenda.nom,
             couleur: agenda.couleur,
             description: agenda.description,
-            droit: agenda.droit,
-            parDefaut: agenda.par_defaut === 1
         },
-        activites: activites
+        activites: activitesExportees
     };
 
     const nomFichier = nettoyerNomFichier(agenda.nom, idAgenda);

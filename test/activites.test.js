@@ -565,3 +565,176 @@ describe("GET /api/activites/recherche", function () {
         assert.equal(response.status, 401);
     });
 });
+
+describe("GET /api/activites/recherche : filtre de dates", function () {
+    let cookieDates;
+
+    // Renvoie les titres trouvés par la recherche pour la période donnée
+    async function titresTrouves(periode) {
+        const response = await requete(url, "/api/activites/recherche?" + periode, { cookie: cookieDates });
+        const activites = await response.json();
+        return activites.map(function (a) { return a.titre; });
+    }
+
+    before(async function () {
+        cookieDates = await creerUtilisateur(url);
+        const agenda = await creerAgenda(url, cookieDates, "Dates");
+        const routeActivites = "/api/agendas/" + agenda.idAgenda + "/activites";
+
+        // Sport chaque lundi depuis le 07/09/2026
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: {
+                titre: "Sport",
+                debut: "2026-09-07T16:00:00Z",
+                fin: "2026-09-07T17:00:00Z",
+                frequence: "hebdomadaire"
+            }
+        });
+        // Série terminée fin octobre : ne doit plus sortir en décembre
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: {
+                titre: "Piscine",
+                debut: "2026-09-08T18:00:00Z",
+                fin: "2026-09-08T19:00:00Z",
+                frequence: "hebdomadaire",
+                finRecurrence: "2026-10-31"
+            }
+        });
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: { titre: "Concert", debut: "2026-12-20T15:00:00Z", fin: "2026-12-20T16:00:00Z" }
+        });
+        await requete(url, routeActivites, {
+            method: "POST",
+            cookie: cookieDates,
+            body: { titre: "Anniversaire", debut: "2026-12-20", fin: "2026-12-21", journeeEntiere: true }
+        });
+    });
+
+    test("trouve une activité récurrente commencée avant la période", async function () {
+        const titres = await titresTrouves("start=2026-12-01&end=2026-12-31");
+
+        assert.ok(titres.includes("Sport"));
+        assert.ok(!titres.includes("Piscine"));
+    });
+
+    test("inclut le dernier jour de la période", async function () {
+        const titres = await titresTrouves("start=2026-12-15&end=2026-12-20");
+
+        assert.ok(titres.includes("Concert"));
+        assert.ok(titres.includes("Anniversaire"));
+    });
+
+    test("gère une période d'un seul jour", async function () {
+        assert.deepEqual(await titresTrouves("start=2026-12-20&end=2026-12-20"), ["Anniversaire", "Concert"]);
+        // Le 21/12 est un lundi : seule l'occurrence du Sport tombe ce jour-là
+        assert.deepEqual(await titresTrouves("start=2026-12-21&end=2026-12-21"), ["Sport"]);
+        assert.deepEqual(await titresTrouves("start=2026-12-22&end=2026-12-22"), []);
+    });
+});
+describe("Activité sur la journée entière", function () {
+    test("crée une activité journée entière avec des dates sans heure", async function () {
+        const activite = await creerActivite({ debut: "2026-10-15", fin: "2026-10-16", journeeEntiere: true });
+
+        assert.equal(activite.journeeEntiere, true);
+        assert.equal(activite.debut, "2026-10-15");
+        assert.equal(activite.fin, "2026-10-16");
+    });
+
+    test("une activité normale a journeeEntiere à false", async function () {
+        const activite = await creerActivite();
+
+        assert.equal(activite.journeeEntiere, false);
+    });
+
+    test("refuse une date avec heure en journée entière (400)", async function () {
+        const response = await requete(url, "/api/agendas/" + agendaAlice.idAgenda + "/activites", {
+            method: "POST",
+            cookie: cookieAlice,
+            body: { titre: "Congé", debut: "2026-10-15T08:00:00Z", fin: "2026-10-16", journeeEntiere: true }
+        });
+
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), { erreur: "Champs manquants" });
+    });
+
+    test("refuse une date qui n'existe pas (400)", async function () {
+        const response = await requete(url, "/api/agendas/" + agendaAlice.idAgenda + "/activites", {
+            method: "POST",
+            cookie: cookieAlice,
+            body: { titre: "Congé", debut: "2026-02-30", fin: "2026-03-01", journeeEntiere: true }
+        });
+
+        assert.equal(response.status, 400);
+    });
+
+    test("refuse une fin égale au début (la fin est exclue) (400)", async function () {
+        const response = await requete(url, "/api/agendas/" + agendaAlice.idAgenda + "/activites", {
+            method: "POST",
+            cookie: cookieAlice,
+            body: { titre: "Congé", debut: "2026-10-15", fin: "2026-10-15", journeeEntiere: true }
+        });
+
+        assert.equal(response.status, 400);
+        assert.deepEqual(await response.json(), { erreur: "La fin doit être après le début" });
+    });
+
+    test("un PUT passe une activité en journée entière, puis la remet avec des heures", async function () {
+        const activite = await creerActivite();
+
+        let response = await requete(url, "/api/activites/" + activite.idActivite, {
+            method: "PUT",
+            cookie: cookieAlice,
+            body: { titre: "Cours", debut: "2026-10-15", fin: "2026-10-16", journeeEntiere: true }
+        });
+        let modifiee = await response.json();
+        assert.equal(response.status, 200);
+        assert.equal(modifiee.journeeEntiere, true);
+        assert.equal(modifiee.debut, "2026-10-15");
+
+        response = await requete(url, "/api/activites/" + activite.idActivite, {
+            method: "PUT",
+            cookie: cookieAlice,
+            body: { titre: "Cours", debut: "2026-10-15T08:00:00Z", fin: "2026-10-15T10:00:00Z" }
+        });
+        modifiee = await response.json();
+        assert.equal(modifiee.journeeEntiere, false);
+        assert.equal(modifiee.debut, "2026-10-15T08:00:00.000Z");
+    });
+
+    test("marche avec la répétition", async function () {
+        const activite = await creerActivite({
+            debut: "2026-10-15", fin: "2026-10-16", journeeEntiere: true,
+            frequence: "hebdomadaire", finRecurrence: "2026-12-31"
+        });
+
+        assert.equal(activite.journeeEntiere, true);
+        assert.equal(activite.frequence, "hebdomadaire");
+    });
+
+    test("GET et recherche renvoient journeeEntiere", async function () {
+        const agenda = await creerAgenda(url, cookieAlice, "Journées");
+        await requete(url, "/api/agendas/" + agenda.idAgenda + "/activites", {
+            method: "POST",
+            cookie: cookieAlice,
+            body: { titre: "Séminaire annuel", debut: "2026-11-24", fin: "2026-11-26", journeeEntiere: true }
+        });
+
+        let response = await requete(url,
+            "/api/agendas/" + agenda.idAgenda + "/activites?start=2026-11-23T00:00:00Z&end=2026-11-30T00:00:00Z",
+            { cookie: cookieAlice });
+        let activites = await response.json();
+        assert.equal(activites.length, 1);
+        assert.equal(activites[0].journeeEntiere, true);
+
+        response = await requete(url, "/api/activites/recherche?q=Séminaire&idAgenda=" + agenda.idAgenda, { cookie: cookieAlice });
+        activites = await response.json();
+        assert.equal(activites.length, 1);
+        assert.equal(activites[0].journeeEntiere, true);
+    });
+});

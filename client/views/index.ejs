@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Agenda BugCM</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <!-- FullCalendar Scheduler (Premium), used by the current calendar.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar-scheduler@6.1.11/index.global.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.11/locales/fr.global.min.js"></script>
@@ -65,8 +66,29 @@
                     </button>
                 </div>
                 <h2 id="calendar_month"></h2>
+                <button type="button" id="ouvrir_recherche" aria-label="Rechercher une activité"
+                        aria-expanded="false" aria-controls="search_container">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
+                    </svg>
+                </button>
                 <div id="search_container" class="search_wrapper">
-                    <input type="search" id="Recherche" placeholder="Rechercher une activité">
+                     <button type="button" id="fermer_recherche" aria-label="Fermer la recherche">
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path d="M15 6l-6 6 6 6" />
+                        </svg>
+                    </button>
+                    <div class="search_field">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
+                        </svg>
+                        <input type="search" id="Recherche" placeholder="Rechercher une activité"
+                               aria-label="Rechercher une activité" aria-controls="search_results" autocomplete="off">
+                    </div>
+                    <div id="search_dates_resume" class="search_resume" hidden>
+                        <button type="button" class="search_resume_texte"></button>
+                        <button type="button" class="search_resume_effacer" aria-label="Effacer les dates">✕</button>
+                    </div>
                     <div class="search_dates">
                         <label>
                             <span>Du</span>
@@ -78,10 +100,10 @@
                         </label>
                     </div>
 
-                    <p id="search_erreur" class="erreur"></p>
+                    <p id="search_erreur" class="erreur" role="alert"></p>
                     <div id="search_results_wrapper" hidden>
-                        <label for="search_results">Résultats :</label>
-                        <select name="choix" id="search_results"></select>
+                        <p id="search_count" class="search_count" aria-live="polite"></p>
+                        <ul id="search_results"></ul>
                     </div>
                 </div>
               </div>
@@ -101,6 +123,10 @@
     <dialog id="activite_modal">
         <form id="activite_form">
             <h2 id="activite_modal_titre">Nouvelle activité</h2>
+            <div class="field" id="allDay">
+                <label for="all_day">Toute la journée</label>
+                <input type="checkbox" id="all_day">
+            </div>
             <div class="field">
                 <label for="activite_titre">Titre</label>
                 <input type="text" id="activite_titre" required>
@@ -147,6 +173,17 @@
         </form>
     </dialog>
 
+    <!-- Window asking "this occurrence or the whole series" (opened by recurrenceChoice.js) -->
+    <dialog id="choix_recurrence">
+        <h2>Activité récurrente</h2>
+        <p id="choix_recurrence_message"></p>
+        <div class="modal_boutons">
+            <button type="button" id="choix_recurrence_annuler">Annuler</button>
+            <button type="button" id="choix_recurrence_occurrence">Cette occurrence</button>
+            <button type="button" id="choix_recurrence_serie" class="bouton_enregistrer">Toute la série</button>
+        </div>
+    </dialog>
+
     <!-- Window to edit an agenda (opened by agendaModal.js) -->
     <dialog id="agenda_modal">
         <form id="agenda_modal_form">
@@ -162,6 +199,24 @@
             <div class="field">
                 <label for="agenda_modal_description">Description</label>
                 <textarea id="agenda_modal_description" rows="3"></textarea>
+            </div>
+            <div id="agenda_modal_partage">
+                <div class="field">
+                    <label for="agenda_modal_share_agenda">Partager avec </label>
+                    <input type="email" id="agenda_modal_share_agenda" placeholder="Email (optionnel)">
+                </div>
+                <div class="field">
+                    <label for="agenda_modal_rights">Droit de partage</label>
+                    <select id="agenda_modal_rights">
+                        <option value="lecture">Lecture seule</option>
+                        <option value="ecriture">Lecture et Écriture</option>
+                    </select>
+                </div>
+                <div class="field" id="agenda_modal_partages_bloc">
+                    <label>Partagé avec</label>
+                    <ul id="agenda_modal_partages" class="liste_partages"></ul>
+                    <p id="agenda_modal_partages_vide" class="partages_vide">Cet agenda n'est partagé avec personne.</p>
+                </div>
             </div>
             <p id="agenda_modal_erreur" class="erreur"></p>
             <div class="modal_boutons">

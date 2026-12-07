@@ -24,7 +24,7 @@ function adresseServeur(request) {
     const host = request.get("host");
     // Garde-fou : seulement un nom ou une IP, avec un port éventuel
     if (typeof host !== "string" || !/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(host)) {
-        return "http://localhost:3000";
+        return "https://localhost:3000";
     }
     return request.protocol + "://" + host;
 }
@@ -101,10 +101,10 @@ router.post("/register", function (request, response){
     if(!isFilled(userName) || !isFilled(email) || !isFilled(password) || !isFilled(confirmPassword)){
         return response.status(400).json({erreur: "Champs manquants"});
     }
-        if (!isEmailValide(email)) {
+    if(!isEmailValide(email)){
         return response.status(400).json({ erreur: "Email mal formé" });
     }
-    if (!isMdpValide(password)) {
+    if(!isMdpValide(password)){
         return response.status(400).json({ erreur: "Mot de passe mal formé (au moins 8 caractères, 1 lettre et 1 chiffre)" });
     }
     const userExists = database.prepare("SELECT email FROM utilisateur WHERE email = ?").get(email);

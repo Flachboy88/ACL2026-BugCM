@@ -10,6 +10,8 @@ import partagesRouter from "./routes/partages.js";
 import profilRouter from "./routes/profil.js";
 import exportRouter from "./routes/export.js";
 import importRouter from "./routes/import.js";
+import sseRouter from "./routes/sse.js";
+
 
 const CLIENT_FOLDER = path.join(import.meta.dirname, "..", "client");
 
@@ -33,6 +35,8 @@ app.use("/api", partagesRouter);
 app.use("/api", profilRouter);
 app.use("/api", exportRouter);
 app.use("/api", importRouter);
+app.use("/api", sseRouter);
+
 
 // Auth actions (login, register, logout) and EJS pages
 app.use(authRouter);
@@ -41,6 +45,7 @@ app.use(pagesRouter);
 // Assets statiques : seulement css et js (pas views/, sinon les .ejs seraient exposés)
 app.use("/css", express.static(path.join(CLIENT_FOLDER, "css")));
 app.use("/js", express.static(path.join(CLIENT_FOLDER, "js")));
+app.use("/favicon.ico", express.static("client/favicon.ico")); // Empeche le favicon autrement. 
 
 
 export default app;

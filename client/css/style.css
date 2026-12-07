@@ -5,6 +5,7 @@
 :root,
 
 [data-theme="claire"]{
+    color-scheme: light;
     --bg: #f5f7fa;
     --surface: #fff;
     --surface-alt: #f9fafb;
@@ -22,6 +23,7 @@
 }
 
 [data-theme="sombre"] {
+    color-scheme: dark;
     --bg: #0f172a;
     --surface: #1e293b;
     --surface-alt: #273449;
@@ -93,6 +95,14 @@ label {
 
 .field {
     margin-bottom: 16px;
+}
+
+#allDay{
+    display: flex;
+}
+
+#allDay > input{
+    height: 20px;
 }
 
 /* Error message under a form */
@@ -206,12 +216,201 @@ a.bouton {
     font-size: 14px;
 }
 
-/* --- Profile avatar and its dropdown menu --- */
-.profil_menu {
+/* --- Conteneur droit du header (invitations + profil) --- */
+.header_actions {
     grid-column: 3;
     justify-self: end;
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin-right: 15px;
+    position: relative;
+    z-index: 10001;
+}
+
+.header_actions .profil_menu {
+    grid-column: auto;
+    justify-self: auto;
+    margin-right: 0;
+}
+
+.login .header_actions,
+.register .header_actions {
+    display: none;
+}
+
+/* --- Profile avatar and inbox button --- */
+.profil_menu,
+.inbox_menu {
+    position: relative;
+}
+
+.pastille_profil,
+.pastille_inbox {
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+    border: none;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color .2s;
+}
+
+.pastille_profil:hover,
+.pastille_inbox:hover {
+    background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+}
+
+.pastille_profil svg,
+.pastille_inbox svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pastille_inbox {
+    position: relative;
+}
+
+.inbox_badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--error);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* --- Panneau déroulant des partages en attente --- */
+.menu_inbox {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 10000;
+    width: min(340px, calc(100vw - 24px));
+    max-height: 420px;
+    overflow-y: auto;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+    padding: 14px;
+}
+
+.menu_inbox_header {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.menu_inbox_header h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.inbox_vide {
+    margin: 8px 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.inbox_liste {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.inbox_item {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-alt);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.inbox_item_titre {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.inbox_couleur {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.inbox_item_details {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.inbox_item_actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.inbox_item_actions button {
+    flex: 1;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+.inbox_item_actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.inbox_btn_accepter {
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: var(--primary-text);
+}
+
+.inbox_btn_accepter:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+.inbox_btn_refuser {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.inbox_btn_refuser:hover:not(:disabled) {
+    border-color: var(--error);
+    color: var(--error);
 }
 
 /* Round avatar (a placeholder icon for now, a photo later) */
@@ -298,7 +497,8 @@ a.bouton {
     border-left: 1px solid var(--border);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.05);
     transition: right 0.3s ease-in-out;
-    z-index: 9999;
+    /* Above the header buttons (z-index 10001), otherwise they hide the close button */
+    z-index: 10002;
     padding: 20px;
     box-sizing: border-box;
     display: flex;
@@ -846,6 +1046,14 @@ a.bouton {
 
 .agenda label {
     margin: 0;
+    flex: 1;                 /* takes the free space: the pencil ends up on the right */
+    min-width: 0;
+    overflow-wrap: anywhere; /* a long name goes to the next line instead of pushing the pencil */
+}
+
+.agenda_edit {
+    flex-shrink: 0;
+    margin-left: auto;
 }
 
 .agenda input,
@@ -1279,7 +1487,8 @@ a.bouton {
 
 #activite_modal,
 #agenda_modal,
-#create_agenda_modal {
+#create_agenda_modal,
+#choix_recurrence {
     width: 420px;
     max-width: calc(100vw - 32px);
     border: none;
@@ -1292,18 +1501,21 @@ a.bouton {
 
 #activite_modal::backdrop,
 #agenda_modal::backdrop,
-#create_agenda_modal::backdrop {
+#create_agenda_modal::backdrop,
+#choix_recurrence::backdrop {
     background: rgba(0, 0, 0, .4);
 }
 
 #activite_modal h2,
 #agenda_modal h2,
-#create_agenda_modal h2 {
+#create_agenda_modal h2,
+#choix_recurrence h2 {
     margin: 0 0 16px;
     font-size: 20px;
     text-align: center;
 }
 
+#agenda_modal select,
 #activite_modal select,
 #activite_modal textarea,
 #agenda_modal textarea,
@@ -1357,6 +1569,69 @@ a.bouton {
     background-color: var(--error-hover);
 }
 
+/* List of the people an agenda is shared with (edit agenda window) */
+.liste_partages {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.liste_partages li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+}
+
+.liste_partages .partage_nom {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.liste_partages .partage_etat {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+#agenda_modal .liste_partages select {
+    width: auto;
+    padding: 8px;
+    font-size: 14px;
+}
+
+.bouton_retirer_partage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--error);
+    cursor: pointer;
+}
+
+.bouton_retirer_partage:hover {
+    background-color: var(--error);
+    border-color: var(--error);
+    color: var(--primary-text);
+}
+
+.partages_vide {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
 
 /* ==========================================================================
    ACCESSIBILITY (reduced motion)
@@ -1368,30 +1643,370 @@ a.bouton {
     }
 }
 
-/*
-Partie recherche dans Index 
-*/
+/* ==========================================================================
+   RECHERCHE (barre, filtres de dates, résultats)
+   ========================================================================== */
 
-.search_dates {
+#calendar_header {
     display: flex;
-    gap: 8px;
-    margin-top: 6px;
+    flex-wrap: wrap;
 }
 
-.search_dates label {
+#search_container {
+    position: relative;
+    flex: 1;
+    max-width: 640px;
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* --- Champ texte --- */
+.search_field {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.search_field > svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: var(--text-muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+#Recherche {
+    height: 44px;
+    padding: 0 12px 0 38px;
+}
+
+/* --- Filtres de dates --- */
+.search_dates {
+    display: none;
+    gap: 8px;
+    flex-basis: 100%;
+    justify-content: flex-end;
+}
+
+#search_container:focus-within .search_dates {
+    display: flex;
+}
+
+/* Rappel des dates actives, visible seulement quand le panneau est fermé */
+.search_resume {
+    display: inline-flex;
+    align-items: center;
+    flex-basis: 100%;
+    justify-content: flex-end;
+    gap: 2px;
+    font-size: .8rem;
+}
+#search_container:focus-within .search_resume { display: none; }
+
+.search_resume button {
+    border: none;
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    color: var(--primary);
+    font: inherit;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+.search_resume_texte    { border-radius: 999px 0 0 999px; }
+.search_resume_effacer  { border-radius: 0 999px 999px 0; }
+.search_resume button:hover { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); }
+
+.search_dates label {               /* annule label { display:block; margin-bottom; font-weight:600 } */
     display: flex;
     align-items: center;
     gap: 6px;
-    flex: 1;
-    min-width: 0;
-    font-size: 0.85rem;
+    margin: 0;
+    font-size: .85rem;
+    font-weight: 500;
+    color: var(--text-muted);
 }
 
-.search_dates input[type="date"] {
-    flex: 1;
-    min-width: 0;
-    padding: 4px 8px;
-    font-size: 0.85rem;
+.search_dates input[type="date"] {  /* annule input { width:100%; padding:12px } */
+    width: 150px;
+    height: 44px;
+    padding: 0 10px;
+    font-size: .9rem;
+}
+
+#search_erreur {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: .85rem;
+}
+
+#search_erreur:empty {
+    display: none;
+}
+
+/* --- Menu déroulant des résultats --- */
+#search_results_wrapper {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 20;
     background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+    overflow: hidden;
+}
+
+.search_count {
+    margin: 0;
+    padding: 8px 14px;
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+}
+
+#search_results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: min(360px, 60vh);
+    overflow-y: auto;
+}
+
+#search_results li + li {
+    border-top: 1px solid var(--border);
+}
+
+.search_empty {
+    padding: 14px;
+    color: var(--text-muted);
+    font-size: .9rem;
+    text-align: center;
+}
+
+/* --- Un résultat --- */
+.search_result_btn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "titre badge" "meta badge";
+    gap: 2px 10px;
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    background: transparent;
     color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color .15s;
+}
+
+.search_result_btn:hover,
+.search_result_btn:focus-visible {
+    background-color: color-mix(in srgb, var(--primary) 10%, var(--surface));
+    outline: none;
+}
+
+.search_result_btn:focus-visible,
+.search_result_btn.is-selected {
+    box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.search_result_btn.is-selected {
+    background-color: color-mix(in srgb, var(--primary) 16%, var(--surface));
+}
+
+.search_result_titre {
+    grid-area: titre;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search_result_meta {
+    grid-area: meta;
+    font-size: .85rem;
+    color: var(--text-muted);
+}
+
+.search_recurrence {
+    grid-area: badge;
+    align-self: center;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-alt);
+    color: var(--text-muted);
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+/* --- Mobile --- */
+@media (max-width: 768px) {
+    #search_container {
+        flex: 1 1 100%;
+        max-width: none;
+        margin-left: 0;
+    }
+
+    .search_dates {
+        flex: 1 1 100%;
+    }
+
+    .search_dates label {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .search_dates input[type="date"] {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        font-size: 16px;            /* évite le zoom iOS */
+    }
+
+    #search_results_wrapper {
+        position: static;
+        flex-basis: 100%;
+    }
+
+    #search_results {
+        max-height: 50vh;
+    }
+
+    .search_result_btn {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "titre" "meta" "badge";
+    }
+
+    .search_recurrence {
+        justify-self: start;
+        margin-top: 4px;
+    }
+}
+
+/* --- Recherche : espace + panneau plein écran sur mobile --- */
+#calendar_header {
+    margin-bottom: 12px;
+}
+
+#ouvrir_recherche,
+#fermer_recherche {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    #calendar_month {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #ouvrir_recherche,
+    #fermer_recherche {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+        border: none;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+        color: var(--primary);
+        cursor: pointer;
+    }
+
+    #ouvrir_recherche svg,
+    #fermer_recherche svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    #ouvrir_recherche.filtre_actif::after {
+        content: "";
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--primary);
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+
+    /* Panneau fermé */
+    #search_container {
+        display: none;
+    }
+
+    /* Panneau ouvert */
+    body.recherche_ouverte {
+        overflow: hidden;
+    }
+
+    body.recherche_ouverte #calendar_container {
+        isolation: auto;
+    }
+
+    body.recherche_ouverte #ajout_activite {
+        display: none;
+    }
+
+    body.recherche_ouverte #search_container {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 10001;
+        align-content: flex-start;
+        max-width: none;
+        margin: 0;
+        padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+        background: var(--surface);
+        overflow-y: auto;
+    }
+
+    body.recherche_ouverte .search_dates {
+        display: flex;
+    }
+
+    body.recherche_ouverte .search_resume {
+        display: none;
+    }
+
+    body.recherche_ouverte #search_results_wrapper {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    body.recherche_ouverte #search_results {
+        max-height: none;
+    }
+
+    body.recherche_ouverte .search_result_btn {
+        padding: 14px 4px;
+    }
+}
+
+/* Mise en évidence de l'activité sélectionnée dans FullCalendar */
+.fc-event.activite-surlignee {
+    outline: 3px solid #f59e0b;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.3);
+    z-index: 10 !important;
 }

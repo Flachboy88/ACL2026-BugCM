@@ -18,7 +18,7 @@ const db = new Database(dbPath);
 // Permet d'utiliser les foreign keys 
 db.pragma('foreign_keys = ON');
 
-// 1. Exécution des fichiers de migration (.sql)
+// Exécution des fichiers de migration (.sql)
 const migrationsDir = path.join(__dirname, '..', 'database', 'migrations');
 
 if (fs.existsSync(migrationsDir)) {
