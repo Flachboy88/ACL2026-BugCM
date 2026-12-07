@@ -497,7 +497,8 @@ a.bouton {
     border-left: 1px solid var(--border);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.05);
     transition: right 0.3s ease-in-out;
-    z-index: 9999;
+    /* Above the header buttons (z-index 10001), otherwise they hide the close button */
+    z-index: 10002;
     padding: 20px;
     box-sizing: border-box;
     display: flex;

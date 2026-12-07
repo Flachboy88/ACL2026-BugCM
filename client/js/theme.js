@@ -53,6 +53,26 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Un clic en dehors de la barre latérale la ferme.
+    // On écoute 'pointerdown' et pas 'click' : le calendrier bloque l'événement 'click'
+    // quand on clique sur une case, et ça marche aussi au doigt sur téléphone.
+    if (sidebar) {
+        document.addEventListener('pointerdown', (e) => {
+            if (!sidebar.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+    }
+
+    // La touche Echap ferme aussi la barre latérale
+    if (sidebar) {
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                sidebar.classList.remove('open');
+            }
+        });
+    }
+
     // gestion des actions sur les boutons de theme
     themeButtons.forEach(button => {
         const chosenTheme = button.getAttribute('data-set-theme');
