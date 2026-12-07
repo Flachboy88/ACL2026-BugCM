@@ -152,7 +152,7 @@ describe("Connexion au flux SSE (GET /api/agendas/stream)", function () {
 });
 
 describe("Notifications SSE sur les partages", function () {
-    test("notifie le destinataire lors d'un partage (shareAgenda), puis lors d'une mise à jour (updateAgenda)", async function () {
+    test("prévient l'invité et le propriétaire lors d'un partage (shareAgenda), puis d'un changement de droit (updateShare)", async function () {
         const alice = await creerUtilisateurAvecEmail("Alice");
         const bob = await creerUtilisateurAvecEmail("Bob");
         const agenda = await creerAgenda(url, alice.cookie, "Projet");
@@ -161,49 +161,85 @@ describe("Notifications SSE sur les partages", function () {
         const fluxBob = await ouvrirFluxSSE(bob.cookie);
 
         try {
-            // 1. Création du partage
-            const resCreate = await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
+            await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
                 method: "POST",
                 cookie: alice.cookie,
                 body: { email: bob.email, droit: "lecture" }
             });
-            const partage = await resCreate.json();
+            // Le message dit seulement ce qui a changé, sans nom ni titre
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "shareAgenda", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "shareAgenda", idAgenda: agenda.idAgenda });
 
-            const evtPartage = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtPartage, {
-                type: "shareAgenda",
-                nomAgenda: "Projet",
-                nomProprio: "Alice",
-                droit: "lecture",
-                idAgenda: agenda.idAgenda,
-                idUtilisateur: partage.idUtilisateur
-            });
-            await fluxAlice.verifierAucunEvenement();
-
-            // 2. Mise à jour du droit de partage
             await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
                 method: "POST",
                 cookie: alice.cookie,
                 body: { email: bob.email, droit: "ecriture" }
             });
-
-            const evtMaj = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtMaj, {
-                type: "updateAgenda",
-                nomAgenda: "Projet",
-                nomProprio: "Alice",
-                droit: "ecriture",
-                idAgenda: agenda.idAgenda,
-                idUtilisateur: partage.idUtilisateur
-            });
-            await fluxAlice.verifierAucunEvenement();
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "updateShare", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "updateShare", idAgenda: agenda.idAgenda });
         } finally {
             fluxAlice.fermer();
             fluxBob.fermer();
         }
     });
 
-    test("notifie l'invité quand le propriétaire révoque le partage (removeShare)", async function () {
+    test("un partage refusé puis renvoyé est une nouvelle invitation (shareAgenda)", async function () {
+        const alice = await creerUtilisateurAvecEmail("Alice");
+        const bob = await creerUtilisateurAvecEmail("Bob");
+        const agenda = await creerAgenda(url, alice.cookie, "Relance");
+
+        await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
+            method: "POST",
+            cookie: alice.cookie,
+            body: { email: bob.email, droit: "lecture" }
+        });
+        await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages/moi", {
+            method: "PATCH",
+            cookie: bob.cookie,
+            body: { etat: "refuse" }
+        });
+
+        const fluxBob = await ouvrirFluxSSE(bob.cookie);
+        try {
+            await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
+                method: "POST",
+                cookie: alice.cookie,
+                body: { email: bob.email, droit: "lecture" }
+            });
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "shareAgenda", idAgenda: agenda.idAgenda });
+        } finally {
+            fluxBob.fermer();
+        }
+    });
+
+    test("prévient le propriétaire et l'invité quand l'invité répond (replyShare)", async function () {
+        const alice = await creerUtilisateurAvecEmail("Alice");
+        const bob = await creerUtilisateurAvecEmail("Bob");
+        const agenda = await creerAgenda(url, alice.cookie, "Réponse");
+
+        await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
+            method: "POST",
+            cookie: alice.cookie,
+            body: { email: bob.email, droit: "lecture" }
+        });
+
+        const fluxAlice = await ouvrirFluxSSE(alice.cookie);
+        const fluxBob = await ouvrirFluxSSE(bob.cookie);
+        try {
+            await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages/moi", {
+                method: "PATCH",
+                cookie: bob.cookie,
+                body: { etat: "accepte" }
+            });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "replyShare", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "replyShare", idAgenda: agenda.idAgenda });
+        } finally {
+            fluxAlice.fermer();
+            fluxBob.fermer();
+        }
+    });
+
+    test("prévient les deux côtés quand un partage est supprimé (removeShare)", async function () {
         const alice = await creerUtilisateurAvecEmail("Alice");
         const bob = await creerUtilisateurAvecEmail("Bob");
         const agenda = await creerAgenda(url, alice.cookie, "Équipe");
@@ -215,69 +251,32 @@ describe("Notifications SSE sur les partages", function () {
         });
         const partage = await resPartage.json();
 
+        const fluxAlice = await ouvrirFluxSSE(alice.cookie);
         const fluxBob = await ouvrirFluxSSE(bob.cookie);
         try {
-            await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages/" + partage.idUtilisateur, {
-                method: "DELETE",
-                cookie: alice.cookie
-            });
-
-            const evt = await fluxBob.attendreEvenement();
-            assert.deepEqual(evt, {
-                type: "removeShare",
-                idAgenda: agenda.idAgenda,
-                nomProprio: "Alice",
-                nomAgenda: "Équipe"
-            });
-        } finally {
-            fluxBob.fermer();
-        }
-    });
-
-    test("notifie le propriétaire quand l'invité refuse ou quitte le partage (removeShare)", async function () {
-        const alice = await creerUtilisateurAvecEmail("Alice");
-        const bob = await creerUtilisateurAvecEmail("Bob");
-        const agenda = await creerAgenda(url, alice.cookie, "Sorties");
-
-        const resPartage = await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
-            method: "POST",
-            cookie: alice.cookie,
-            body: { email: bob.email, droit: "lecture" }
-        });
-        const partage = await resPartage.json();
-
-        const fluxAlice = await ouvrirFluxSSE(alice.cookie);
-        try {
+            // Bob quitte le partage lui-même
             await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages/" + partage.idUtilisateur, {
                 method: "DELETE",
                 cookie: bob.cookie
             });
-
-            const evt = await fluxAlice.attendreEvenement();
-            assert.deepEqual(evt, {
-                type: "removeShare",
-                idAgenda: agenda.idAgenda,
-                nomInvite: "Bob",
-                nomAgenda: "Sorties"
-            });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "removeShare", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "removeShare", idAgenda: agenda.idAgenda });
         } finally {
             fluxAlice.fermer();
+            fluxBob.fermer();
         }
     });
 });
 
 describe("Notifications SSE sur les agendas", function () {
-    test("notifie les membres acceptés (mais pas le propriétaire ni les partages en attente) lors de la modification et de la suppression", async function () {
+    test("prévient le propriétaire et les membres acceptés, pas les invitations en attente ni les autres", async function () {
         const alice = await creerUtilisateurAvecEmail("Alice");
         const bob = await creerUtilisateurAvecEmail("Bob");
         const carol = await creerUtilisateurAvecEmail("Carol"); // Utilisateur externe non concerné
         const dave = await creerUtilisateurAvecEmail("Dave");   // Invité encore en attente
         const agenda = await creerAgenda(url, alice.cookie, "Ancien Nom");
 
-        // Bob accepte l'invitation
         await partagerEtAccepter(alice.cookie, bob.cookie, agenda.idAgenda, bob.email, "lecture");
-
-        // Dave reçoit l'invitation mais ne l'accepte pas encore
         await requete(url, "/api/agendas/" + agenda.idAgenda + "/partages", {
             method: "POST",
             cookie: alice.cookie,
@@ -290,36 +289,22 @@ describe("Notifications SSE sur les agendas", function () {
         const fluxDave = await ouvrirFluxSSE(dave.cookie);
 
         try {
-            // 1. Modification de l'agenda
             await requete(url, "/api/agendas/" + agenda.idAgenda, {
                 method: "PUT",
                 cookie: alice.cookie,
                 body: { nom: "Nouveau Nom", couleur: "#ff0000" }
             });
-
-            const evtModif = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtModif, {
-                type: "modifyAgenda",
-                idAgenda: agenda.idAgenda,
-                nomAgenda: "Nouveau Nom"
-            });
-            await fluxAlice.verifierAucunEvenement();
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "modifyAgenda", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "modifyAgenda", idAgenda: agenda.idAgenda });
             await fluxCarol.verifierAucunEvenement();
             await fluxDave.verifierAucunEvenement();
 
-            // 2. Suppression de l'agenda
             await requete(url, "/api/agendas/" + agenda.idAgenda, {
                 method: "DELETE",
                 cookie: alice.cookie
             });
-
-            const evtSuppr = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtSuppr, {
-                type: "removeAgenda",
-                idAgenda: agenda.idAgenda,
-                nomAgenda: "Nouveau Nom"
-            });
-            await fluxAlice.verifierAucunEvenement();
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "removeAgenda", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "removeAgenda", idAgenda: agenda.idAgenda });
             await fluxCarol.verifierAucunEvenement();
             await fluxDave.verifierAucunEvenement();
         } finally {
@@ -340,17 +325,14 @@ describe("Notifications SSE sur les activités et occurrences", function () {
         alice = await creerUtilisateurAvecEmail("Alice");
         bob = await creerUtilisateurAvecEmail("Bob");
         agenda = await creerAgenda(url, alice.cookie, "Cours");
-
-        // Bob accepte l'invitation en écriture pour pouvoir créer et recevoir les notifications
         await partagerEtAccepter(alice.cookie, bob.cookie, agenda.idAgenda, bob.email, "ecriture");
     });
 
-    test("notifie lors de la création, modification et suppression d'une activité (sans notifier l'auteur)", async function () {
+    test("prévient les membres (auteur compris, pour ses autres onglets) à la création, modification et suppression", async function () {
         const fluxAlice = await ouvrirFluxSSE(alice.cookie);
         const fluxBob = await ouvrirFluxSSE(bob.cookie);
 
         try {
-            // 1. Bob crée une activité -> Alice est notifiée, Bob non
             const resCreate = await requete(url, "/api/agendas/" + agenda.idAgenda + "/activites", {
                 method: "POST",
                 cookie: bob.cookie,
@@ -358,55 +340,32 @@ describe("Notifications SSE sur les activités et occurrences", function () {
             });
             assert.equal(resCreate.status, 201);
             const activite = await resCreate.json();
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "addActivity", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "addActivity", idAgenda: agenda.idAgenda });
 
-            const evtAdd = await fluxAlice.attendreEvenement();
-            assert.deepEqual(evtAdd, {
-                type: "addActivity",
-                nameAgenda: "Cours",
-                titre: "Réunion",
-                idAgenda: agenda.idAgenda
-            });
-            await fluxBob.verifierAucunEvenement();
-
-            // 2. Alice modifie l'activité -> Bob est notifié, Alice non
             const resMod = await requete(url, "/api/activites/" + activite.idActivite, {
                 method: "PUT",
                 cookie: alice.cookie,
                 body: { titre: "Réunion Déplacée", debut: "2026-10-15T09:00:00Z", fin: "2026-10-15T11:00:00Z" }
             });
             assert.equal(resMod.status, 200);
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "modifyActivity", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "modifyActivity", idAgenda: agenda.idAgenda });
 
-            const evtMod = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtMod, {
-                type: "modifyActivity",
-                nameAgenda: "Cours",
-                titre: "Réunion Déplacée",
-                idAgenda: agenda.idAgenda
-            });
-            await fluxAlice.verifierAucunEvenement();
-
-            // 3. Bob supprime l'activité -> Alice est notifiée, Bob non
             const resDel = await requete(url, "/api/activites/" + activite.idActivite, {
                 method: "DELETE",
                 cookie: bob.cookie
             });
             assert.equal(resDel.status, 204);
-
-            const evtDel = await fluxAlice.attendreEvenement();
-            assert.deepEqual(evtDel, {
-                type: "removeActivity",
-                nameAgenda: "Cours",
-                titre: "Réunion Déplacée",
-                idAgenda: agenda.idAgenda
-            });
-            await fluxBob.verifierAucunEvenement();
+            assert.deepEqual(await fluxAlice.attendreEvenement(), { type: "removeActivity", idAgenda: agenda.idAgenda });
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "removeActivity", idAgenda: agenda.idAgenda });
         } finally {
             fluxAlice.fermer();
             fluxBob.fermer();
         }
     });
 
-    test("notifie lors de la modification et de la suppression d'une seule occurrence", async function () {
+    test("prévient lors de la modification et de la suppression d'une seule occurrence", async function () {
         const resSerie = await requete(url, "/api/agendas/" + agenda.idAgenda + "/activites", {
             method: "POST",
             cookie: alice.cookie,
@@ -420,11 +379,8 @@ describe("Notifications SSE sur les activités et occurrences", function () {
         assert.equal(resSerie.status, 201);
         const serie = await resSerie.json();
 
-        const fluxAlice = await ouvrirFluxSSE(alice.cookie);
         const fluxBob = await ouvrirFluxSSE(bob.cookie);
-
         try {
-            // 1. Modification d'une occurrence par Alice -> Bob reçoit modifyActivity
             const resModOcc = await requete(url, "/api/activites/" + serie.idActivite + "/occurrences", {
                 method: "POST",
                 cookie: alice.cookie,
@@ -436,33 +392,15 @@ describe("Notifications SSE sur les activités et occurrences", function () {
                 }
             });
             assert.equal(resModOcc.status, 201);
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "modifyActivity", idAgenda: agenda.idAgenda });
 
-            const evtModOcc = await fluxBob.attendreEvenement();
-            assert.deepEqual(evtModOcc, {
-                type: "modifyActivity",
-                nameAgenda: "Cours",
-                titre: "Maths Exception",
-                idAgenda: agenda.idAgenda
-            });
-            await fluxAlice.verifierAucunEvenement();
-
-            // 2. Suppression d'une occurrence par Bob -> Alice reçoit removeActivity
             const resDelOcc = await requete(url, "/api/activites/" + serie.idActivite + "/occurrences/2026-11-16", {
                 method: "DELETE",
-                cookie: bob.cookie
+                cookie: alice.cookie
             });
             assert.equal(resDelOcc.status, 204);
-
-            const evtDelOcc = await fluxAlice.attendreEvenement();
-            assert.deepEqual(evtDelOcc, {
-                type: "removeActivity",
-                nameAgenda: "Cours",
-                titre: "Maths",
-                idAgenda: agenda.idAgenda
-            });
-            await fluxBob.verifierAucunEvenement();
+            assert.deepEqual(await fluxBob.attendreEvenement(), { type: "removeActivity", idAgenda: agenda.idAgenda });
         } finally {
-            fluxAlice.fermer();
             fluxBob.fermer();
         }
     });

@@ -2,8 +2,10 @@ import express from 'express';
 import db from '../database.js';
 const router = express.Router();
 
+// For each connected user id, the set of their open connections (one per tab)
 const clientsConnectes = new Map();
 
+// Keeps a connection open so the server can push messages to the user
 router.get('/agendas/stream', (request, response) => {
   const userId = response.locals.user.id;
 
@@ -21,6 +23,7 @@ router.get('/agendas/stream', (request, response) => {
   }
   clientsConnectes.get(userId).add(response);
 
+  // An empty comment from time to time so the connection is not cut
   const heartbeat = setInterval(() => {
     response.write(': ping\n\n');
   }, 25000);
@@ -37,6 +40,7 @@ router.get('/agendas/stream', (request, response) => {
   });
 });
 
+// Sends a message to every open tab of one user
 export function notifierUtilisateur(userId, payload) {
   const connexions = clientsConnectes.get(Number(userId));
   if(!connexions){
@@ -48,14 +52,26 @@ export function notifierUtilisateur(userId, payload) {
   });
 }
 
-export function notifierMembresAgenda(agendaId, payload, exclureUserId = null) {
+// Tells the owner and the users who accepted the share that something changed in the agenda.
+// The author is notified too, so their other tabs are updated.
+// The message only says what changed: the client reloads the data with the usual routes.
+export function notifierMembresAgenda(idAgenda, type) {
   const requete = "SELECT id_utilisateur FROM agenda WHERE id_agenda = ? UNION SELECT id_utilisateur FROM partage WHERE id_agenda = ? AND etat = 'accepte'";
-  const membres = db.prepare(requete).all(agendaId, agendaId);
+  const membres = db.prepare(requete).all(idAgenda, idAgenda);
+  const message = { type: type, idAgenda: Number(idAgenda) };
   membres.forEach(({ id_utilisateur }) => {
-    if(!exclureUserId || id_utilisateur !== exclureUserId){
-      notifierUtilisateur(id_utilisateur, payload);
-    }
+    notifierUtilisateur(id_utilisateur, message);
   });
+}
+
+// Tells the owner of the agenda and the invited user that their share changed
+export function notifierPartage(idAgenda, idInvite, type) {
+  const agenda = db.prepare("SELECT id_utilisateur FROM agenda WHERE id_agenda = ?").get(idAgenda);
+  const message = { type: type, idAgenda: Number(idAgenda) };
+  if(agenda !== undefined){
+    notifierUtilisateur(agenda.id_utilisateur, message);
+  }
+  notifierUtilisateur(idInvite, message);
 }
 
 export default router;

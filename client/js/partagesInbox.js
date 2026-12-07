@@ -248,4 +248,7 @@ export function initPartagesInbox(onPartageAccepte = null, fetchFn = globalThis.
 
     // Chargement initial au démarrage de la page pour afficher le compteur sur la pastille
     rafraichir();
+
+    // Rendu pour que la page puisse recharger les invitations quand le serveur prévient d'un changement
+    return rafraichir;
 }
