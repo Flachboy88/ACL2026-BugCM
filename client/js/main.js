@@ -2,6 +2,7 @@ import { createCalendar, initAgendaPanel, addAgendaToPanel, mobile } from './cal
 import { initSearch } from "./searchHandler.js";
 import { openCreateAgendaModal } from "./createAgendaModal.js";
 import { initPartagesInbox } from "./partagesInbox.js";
+import { initTempsReel } from "./tempsReel.js";
 
 function toPanelAgenda(agenda) {
     return {
@@ -33,7 +34,7 @@ const agendas = await reponse.json();
 initAgendaPanel(calendar, 'agenda_list', agendas.map(toPanelAgenda));
 initSearch(calendar, 'agenda_list'); // Recherche d'activite
 
-initPartagesInbox(async (partage) => {
+const rafraichirInvitations = initPartagesInbox(async (partage) => {
     // Valeurs de repli à partir des données de l'invitation (GET /api/partages/en-attente renvoie nomAgenda)
     let agendaComplet = {
         idAgenda: partage.idAgenda,
@@ -53,6 +54,34 @@ initPartagesInbox(async (partage) => {
     }
 
     addAgendaToPanel(calendar, document.getElementById('agenda_list'), toPanelAgenda(agendaComplet));
+});
+
+// Rebuilds the agenda panel from the server, keeping the agendas the user had hidden
+async function rechargerAgendas() {
+    const rep = await fetch('/api/agendas');
+    if (!rep.ok) return;
+    const liste = await rep.json();
+
+    const panel = document.getElementById('agenda_list');
+    const agendasMasques = [];
+    panel.querySelectorAll('.agenda').forEach(div => {
+        if (!div.querySelector('input[type=checkbox]').checked) agendasMasques.push(div.id);
+        calendar.getEventSourceById(div.id)?.remove();
+    });
+    panel.innerHTML = '';
+
+    initAgendaPanel(calendar, 'agenda_list', liste.map(toPanelAgenda));
+    agendasMasques.forEach(id => {
+        const caseAgenda = document.querySelector(`#agenda_list .agenda[id="${id}"] input[type=checkbox]`);
+        if (caseAgenda) caseAgenda.click();
+    });
+}
+
+// Updates from the server: an other user (or an other tab) changed something
+initTempsReel({
+    activitesChangees: (idAgenda) => calendar.getEventSourceById(String(idAgenda))?.refetch(),
+    agendasChanges: rechargerAgendas,
+    partagesChanges: () => { if (rafraichirInvitations) rafraichirInvitations(); }
 });
 
 // Menu burger
