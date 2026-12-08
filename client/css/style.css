@@ -485,6 +485,31 @@ a.bouton {
     display: none;
 }
 
+@media (max-width: 768px) {
+    /* The title takes the free space so the two buttons on the right always fit */
+    #header {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    #header h1 {
+        font-size: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Stays under the side drawer (z-index 2) and its overlay (z-index 1) */
+    .header_actions {
+        margin-right: 8px;
+        z-index: 1;
+    }
+
+    /* The inbox menu is placed against the right edge of the buttons, not under its own button */
+    .inbox_menu {
+        position: static;
+    }
+}
+
 /* Barre latérale des thèmes */
 .barre_themes {
     position: fixed;
