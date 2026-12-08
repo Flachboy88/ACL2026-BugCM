@@ -34,6 +34,10 @@ router.get("/agendas/:id/export", function (request, response) {
     }
 
 
+    const activites = database
+        .prepare("SELECT * FROM activite WHERE id_agenda = ?")
+        .all(idAgenda);
+
     const activitesExportees = activites.map(function (activite) {
         return {
             titre: activite.titre,
@@ -42,7 +46,8 @@ router.get("/agendas/:id/export", function (request, response) {
             lieu: activite.lieu,
             description: activite.description,
             frequence: activite.frequence,
-            finRecurrence: activite.fin_recurrence
+            finRecurrence: activite.fin_recurrence,
+            journee_entiere: activite.journee_entiere
         };
     });
 

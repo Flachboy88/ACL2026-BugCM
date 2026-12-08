@@ -17,6 +17,23 @@ function estDateValide(valeur) {
     return !Number.isNaN(Date.parse(valeur));
 }
 
+function estJourneeEntiereValide(valeur) {
+    return (
+        valeur === undefined ||
+        valeur === null ||
+        valeur === 0 ||
+        valeur === 1 ||
+        typeof valeur === "boolean"
+    );
+}
+
+function normaliserJourneeEntiere(valeur) {
+    if (valeur === true || valeur === 1) {
+        return 1;
+    }
+    return 0;
+}
+
 function validerPayload(body) {
     if (!body || typeof body !== "object") {
         throw new Error("Format de fichier .calendar invalide");
@@ -49,6 +66,17 @@ function validerPayload(body) {
             }
             if (new Date(act.fin) < new Date(act.debut)) {
                 throw new Error(`La date de fin est antérieure au début pour "${act.titre.trim()}"`);
+            }
+            const frequenceValide = act.frequence === undefined || act.frequence === null || ["quotidien", "hebdomadaire", "mensuel"].includes(act.frequence);
+            if (!frequenceValide) {
+                throw new Error(`Fréquence invalide pour l'activité "${act.titre.trim()}"`);
+            }
+            const finRecurrenceAbsente = act.finRecurrence === undefined || act.finRecurrence === null || estDateValide(act.finRecurrence);
+            if (!finRecurrenceAbsente) {
+                throw new Error(`Date de fin de récurrence invalide pour l'activité "${act.titre.trim()}"`);
+            }
+            if (!estJourneeEntiereValide(act.journee_entiere)) {
+                throw new Error(`Valeur "journee_entiere" invalide pour l'activité "${act.titre.trim()}"`);
             }
         }
     }
@@ -83,7 +111,7 @@ router.post("/agendas/import", function (request, response) {
         const nouvelAgendaId = resAgenda.lastInsertRowid;
 
         const insertActivite = database.prepare(
-            "INSERT INTO activite (id_agenda, titre, debut, fin, lieu, description, frequence, fin_recurrence) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO activite (id_agenda, titre, debut, fin, lieu, description, frequence, fin_recurrence, journee_entiere) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
 
         for (const act of listeActivites) {
@@ -95,7 +123,8 @@ router.post("/agendas/import", function (request, response) {
                 act.lieu ?? null,
                 act.description ?? null,
                 act.frequence ?? null,
-                act.finRecurrence ?? null
+                act.finRecurrence ?? null,
+                normaliserJourneeEntiere(act.journee_entiere)
             );
         }
 
