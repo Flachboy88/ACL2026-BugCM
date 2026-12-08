@@ -262,7 +262,32 @@
         </form>
     </dialog>
 
+    <!--Fenettre de l'import / export-->
+    <dialog id="import_export_module">
+        <form id="import_export_form">
+            <h2>Importer / Exporter un agenda</h2>
+
+            <div class="ie_bouton">
+                <label for="bouton_choisir_agenda">Agenda a exporter</label>
+                <select id="bouton_choisir_agenda"></select>
+            </div>
+
+            <div class="ie_bouton">
+                <label for="bouton_choisir_fichier">Fichier .calendar (pour l'import)</label>
+                <input type="file" id="bouton_choisir_fichier" accept=".calendar">
+            </div>
+
+            <div class="modal_boutons">
+                <button type="button" id="bouton_importer_agenda">Importer</button>
+                <button type="button" id="bouton_exporter_agenda">Exporter</button>
+                <button type="button" id="bouton_import_export_fermer">Fermer</button>
+            </div>
+            <p id="ie_erreur" class="ie-erreur" role="alert"></p>
+        </form>
+    </dialog>
+
     <script type="module" src="js/main.js"></script>
+    <script src="/js/export.js"></script>
 
 </body>
 </html>
