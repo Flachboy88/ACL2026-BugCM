@@ -23,7 +23,7 @@ app.set("view engine", "ejs");
 app.set("views", path.join(CLIENT_FOLDER, "views"));
 
 // Lets the API read JSON sent by the client
-app.use(express.json());
+app.use(express.json({limit: "5mb"}));
 // Reads the token cookie before any route, so every route knows the user
 app.use(cookieParser()).use(auth);
 
@@ -37,7 +37,6 @@ app.use("/api", exportRouter);
 app.use("/api", importRouter);
 app.use("/api", sseRouter);
 
-
 // Auth actions (login, register, logout) and EJS pages
 app.use(authRouter);
 app.use(pagesRouter);
@@ -46,6 +45,5 @@ app.use(pagesRouter);
 app.use("/css", express.static(path.join(CLIENT_FOLDER, "css")));
 app.use("/js", express.static(path.join(CLIENT_FOLDER, "js")));
 app.use("/favicon.ico", express.static("client/favicon.ico")); // Empeche le favicon autrement. 
-
 
 export default app;

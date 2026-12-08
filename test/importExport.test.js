@@ -174,4 +174,117 @@ describe("Import / Export d'agenda", function () {
         const agendasApres = await listerAgendas(cookie);
         assert.equal(agendasApres.length, agendasAvant.length);
     });
+    test("6. Import avec une date +02:00 enregistre la date en UTC", async function () {
+        const cookie = await creerUtilisateur(url);
+
+        const resImport = await requete(url, "/api/agendas/import", {
+            method: "POST",
+            cookie,
+            body: {
+                agenda: { nom: "Agenda Fuseau", couleur: "#3788d8" },
+                activites: [
+                    {
+                        titre: "Réunion matin",
+                        debut: "2026-10-15T10:00:00+02:00",
+                        fin: "2026-10-15T11:30:00+02:00"
+                    }
+                ]
+            }
+        });
+        assert.equal(resImport.status, 201);
+        const importe = await resImport.json();
+
+        const resActivites = await requete(
+            url,
+            `/api/agendas/${importe.idAgenda}/activites?start=2026-10-01T00:00:00Z&end=2026-11-01T00:00:00Z`,
+            { cookie }
+        );
+        assert.equal(resActivites.status, 200);
+        const activites = await resActivites.json();
+        assert.equal(activites.length, 1);
+        assert.equal(activites[0].debut, "2026-10-15T08:00:00.000Z");
+        assert.equal(activites[0].fin, "2026-10-15T09:30:00.000Z");
+    });
+
+    test("7. Aller-retour export puis import conserve une occurrence supprimée", async function () {
+        const cookie = await creerUtilisateur(url);
+        const agendaSource = await creerAgenda(url, cookie, "Cours récurrents");
+
+        const resCreation = await requete(url, `/api/agendas/${agendaSource.idAgenda}/activites`, {
+            method: "POST",
+            cookie,
+            body: {
+                titre: "Cours de maths",
+                debut: "2026-10-03T08:00:00Z",
+                fin: "2026-10-03T09:00:00Z",
+                frequence: "hebdomadaire"
+            }
+        });
+        assert.equal(resCreation.status, 201);
+        const creee = await resCreation.json();
+
+        // Supprimer l'occurrence du 2026-10-03
+        const resDeleteOcc = await requete(
+            url,
+            `/api/activites/${creee.idActivite}/occurrences/2026-10-03`,
+            { method: "DELETE", cookie }
+        );
+        assert.equal(resDeleteOcc.status, 204);
+
+        // Exporter l'agenda et vérifier la présence de l'exception
+        const resExport = await requete(url, `/api/agendas/${agendaSource.idAgenda}/export`, { cookie });
+        assert.equal(resExport.status, 200);
+        const payloadExporte = await resExport.json();
+        assert.deepEqual(payloadExporte.activites[0].exceptions, ["2026-10-03"]);
+
+        // Réimporter le payload
+        const resImport = await requete(url, "/api/agendas/import", {
+            method: "POST",
+            cookie,
+            body: payloadExporte
+        });
+        assert.equal(resImport.status, 201);
+        const importe = await resImport.json();
+
+        // Vérifier que l'activité importée a bien conservé l'exception
+        const resActivites = await requete(
+            url,
+            `/api/agendas/${importe.idAgenda}/activites?start=2026-10-01T00:00:00Z&end=2026-11-01T00:00:00Z`,
+            { cookie }
+        );
+        assert.equal(resActivites.status, 200);
+        const activitesImportees = await resActivites.json();
+        assert.equal(activitesImportees.length, 1);
+        assert.deepEqual(activitesImportees[0].exceptions, ["2026-10-03"]);
+    });
+
+    test("8. Un import avec fin égale à début renvoie 400 avec un message clair", async function () {
+        const cookie = await creerUtilisateur(url);
+        const agendasAvant = await listerAgendas(cookie);
+
+        const res = await requete(url, "/api/agendas/import", {
+            method: "POST",
+            cookie,
+            body: {
+                agenda: { nom: "Agenda Fin Egale Debut", couleur: "#3788d8" },
+                activites: [
+                    {
+                        titre: "Créneau nul",
+                        debut: "2026-10-15T10:00:00Z",
+                        fin: "2026-10-15T10:00:00Z"
+                    }
+                ]
+            }
+        });
+
+        assert.equal(res.status, 400);
+        const corps = await res.json();
+        assert.equal(typeof corps.erreur, "string");
+        assert.ok(corps.erreur.trim().length > 0);
+
+        const agendasApres = await listerAgendas(cookie);
+        assert.equal(agendasApres.length, agendasAvant.length);
+    });
+    
+    
 });

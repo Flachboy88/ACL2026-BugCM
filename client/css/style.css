@@ -685,7 +685,7 @@ a.bouton {
 }
 
 .message_mdp.succes {
-    color: var(--succes);
+    color: var(--success);
 }
 
 /* --- Main card --- */

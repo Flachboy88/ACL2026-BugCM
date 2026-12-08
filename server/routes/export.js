@@ -8,7 +8,7 @@ function getIdUtilisateur(response) {
     return response.locals.user.id;
 }
 
-//On crer un nom de fichier safe depuis le nom de l'agenda
+// On crée un nom de fichier safe depuis le nom de l'agenda
 function nettoyerNomFichier(nom, idAgenda) {
     const propre = String(nom ?? "")
         .toLowerCase()
@@ -33,12 +33,21 @@ router.get("/agendas/:id/export", function (request, response) {
         return response.status(404).json({ erreur: "Agenda introuvable" });
     }
 
-
     const activites = database
         .prepare("SELECT * FROM activite WHERE id_agenda = ?")
         .all(idAgenda);
 
+    const lireExceptions = database.prepare(
+        "SELECT date_occurrence FROM exception_activite WHERE id_activite = ? ORDER BY date_occurrence"
+    );
+
     const activitesExportees = activites.map(function (activite) {
+        const exceptions = lireExceptions
+            .all(activite.id_activite)
+            .map(function (row) {
+                return row.date_occurrence;
+            });
+
         return {
             titre: activite.titre,
             debut: activite.debut,
@@ -47,7 +56,8 @@ router.get("/agendas/:id/export", function (request, response) {
             description: activite.description,
             frequence: activite.frequence,
             finRecurrence: activite.fin_recurrence,
-            journee_entiere: activite.journee_entiere
+            journee_entiere: activite.journee_entiere,
+            exceptions
         };
     });
 
@@ -57,7 +67,7 @@ router.get("/agendas/:id/export", function (request, response) {
         agenda: {
             nom: agenda.nom,
             couleur: agenda.couleur,
-            description: agenda.description,
+            description: agenda.description
         },
         activites: activitesExportees
     };

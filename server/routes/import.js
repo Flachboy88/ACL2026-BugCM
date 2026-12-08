@@ -10,11 +10,17 @@ function getIdUtilisateur(response) {
     return response.locals.user.id;
 }
 
-function estDateValide(valeur) {
-    if (typeof valeur !== "string" || valeur.trim() === "") {
-        return false;
+function toUtc(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function toJour(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return null;
     }
-    return !Number.isNaN(Date.parse(valeur));
+    const utc = toUtc(value);
+    return utc !== null && utc.slice(0, 10) === value ? value : null;
 }
 
 function estJourneeEntiereValide(valeur) {
@@ -61,22 +67,40 @@ function validerPayload(body) {
             if (typeof act.titre !== "string" || act.titre.trim() === "") {
                 throw new Error("Titre d'activité manquant ou invalide");
             }
-            if (!estDateValide(act.debut) || !estDateValide(act.fin)) {
+            if (!estJourneeEntiereValide(act.journee_entiere)) {
+                throw new Error(`Valeur "journee_entiere" invalide pour l'activité "${act.titre.trim()}"`);
+            }
+
+            const estJourneeEntiere = normaliserJourneeEntiere(act.journee_entiere) === 1;
+            const debutFormate = estJourneeEntiere ? toJour(act.debut) : toUtc(act.debut);
+            const finFormatee = estJourneeEntiere ? toJour(act.fin) : toUtc(act.fin);
+
+            if (debutFormate === null || finFormatee === null) {
                 throw new Error(`Dates invalides pour l'activité "${act.titre.trim()}"`);
             }
-            if (new Date(act.fin) < new Date(act.debut)) {
-                throw new Error(`La date de fin est antérieure au début pour "${act.titre.trim()}"`);
+            if (finFormatee <= debutFormate) {
+                throw new Error(`La date de fin est antérieure ou égale au début pour "${act.titre.trim()}"`);
             }
+
             const frequenceValide = act.frequence === undefined || act.frequence === null || ["quotidien", "hebdomadaire", "mensuel"].includes(act.frequence);
             if (!frequenceValide) {
                 throw new Error(`Fréquence invalide pour l'activité "${act.titre.trim()}"`);
             }
-            const finRecurrenceAbsente = act.finRecurrence === undefined || act.finRecurrence === null || estDateValide(act.finRecurrence);
-            if (!finRecurrenceAbsente) {
+
+            const finRecurrenceAbsente = act.finRecurrence === undefined || act.finRecurrence === null || act.finRecurrence === "";
+            if (!finRecurrenceAbsente && toJour(act.finRecurrence) === null) {
                 throw new Error(`Date de fin de récurrence invalide pour l'activité "${act.titre.trim()}"`);
             }
-            if (!estJourneeEntiereValide(act.journee_entiere)) {
-                throw new Error(`Valeur "journee_entiere" invalide pour l'activité "${act.titre.trim()}"`);
+
+            if (act.exceptions !== undefined) {
+                if (!Array.isArray(act.exceptions)) {
+                    throw new Error(`La liste des exceptions doit être un tableau pour "${act.titre.trim()}"`);
+                }
+                for (const dateException of act.exceptions) {
+                    if (toJour(dateException) === null) {
+                        throw new Error(`Date d'exception invalide ("${dateException}") pour "${act.titre.trim()}"`);
+                    }
+                }
             }
         }
     }
@@ -113,19 +137,38 @@ router.post("/agendas/import", function (request, response) {
         const insertActivite = database.prepare(
             "INSERT INTO activite (id_agenda, titre, debut, fin, lieu, description, frequence, fin_recurrence, journee_entiere) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
+        const insertException = database.prepare(
+            "INSERT OR IGNORE INTO exception_activite (id_activite, date_occurrence) VALUES (?, ?)"
+        );
 
         for (const act of listeActivites) {
-            insertActivite.run(
+            const journeeEntiere = normaliserJourneeEntiere(act.journee_entiere);
+            const debut = journeeEntiere === 1 ? toJour(act.debut) : toUtc(act.debut);
+            const fin = journeeEntiere === 1 ? toJour(act.fin) : toUtc(act.fin);
+            const finRecurrence = (act.finRecurrence === undefined || act.finRecurrence === null || act.finRecurrence === "")
+                ? null
+                : toJour(act.finRecurrence);
+
+            const resActivite = insertActivite.run(
                 nouvelAgendaId,
                 act.titre.trim(),
-                act.debut,
-                act.fin,
+                debut,
+                fin,
                 act.lieu ?? null,
                 act.description ?? null,
                 act.frequence ?? null,
-                act.finRecurrence ?? null,
-                normaliserJourneeEntiere(act.journee_entiere)
+                finRecurrence,
+                journeeEntiere
             );
+
+            if (Array.isArray(act.exceptions)) {
+                for (const dateException of act.exceptions) {
+                    const dateValide = toJour(dateException);
+                    if (dateValide !== null) {
+                        insertException.run(resActivite.lastInsertRowid, dateValide);
+                    }
+                }
+            }
         }
 
         return nouvelAgendaId;

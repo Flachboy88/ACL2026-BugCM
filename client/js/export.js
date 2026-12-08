@@ -9,7 +9,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const exportBtn = document.getElementById('bouton_exporter_agenda');
     const importBtn = document.getElementById("bouton_importer_agenda");
 
-    // On cherche la liste des agendats déja charger dans #agenda_list .agenda
     async function getAgendas() {
         const reponse = await fetch("/api/agendas");
         if (!reponse.ok) {
