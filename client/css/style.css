@@ -18,7 +18,7 @@
     --primary-text:#ffffff;
     --error:#dc2626;
     --error-hover: #b91c1c;
-    --succes: #16a34a;
+    --success: #16a34a;
     --page-padding: 16px;
 }
 
@@ -710,7 +710,7 @@ a.bouton {
 }
 
 .message_mdp.succes {
-    color: var(--succes);
+    color: var(--success);
 }
 
 /* --- Main card --- */
@@ -1027,6 +1027,10 @@ a.bouton {
     text-align: center;
 }
 
+#agenda_panel h3 {
+    text-align: center;
+}
+
 /* --- View choice (radio buttons) --- */
 #choix_vue {
     border: none;
@@ -1157,6 +1161,160 @@ a.bouton {
     stroke-linecap: round;
     stroke-linejoin: round;
     flex-shrink: 0;
+}
+
+/* --- Modale Importer / Exporter --- */
+#import_export_module {
+    width: min(460px, calc(100% - var(--page-padding) * 2));
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+
+#import_export_module::backdrop {
+    background-color: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+}
+
+#import_export_form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px;
+}
+
+#import_export_form h2 {
+    margin: 0 0 4px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
+    text-align: center;
+}
+
+/* --- Champs et sélecteurs --- */
+.ie_bouton {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ie_bouton label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.ie_bouton select,
+.ie_bouton input[type="file"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.92rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ie_bouton select:focus,
+.ie_bouton input[type="file"]:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+/* Bouton interne de l'input file */
+.ie_bouton input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background-color: var(--surface-alt);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.ie_bouton input[type="file"]::file-selector-button:hover {
+    background-color: var(--border);
+}
+
+/* --- Boutons d'action de la modale --- */
+.modal_boutons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 6px;
+}
+
+.modal_boutons button {
+    box-sizing: border-box;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#bouton_importer_agenda,
+#bouton_exporter_agenda {
+    flex: 1;
+}
+
+#bouton_importer_agenda {
+    border: none;
+    background-color: var(--primary);
+    color: var(--primary-text);
+}
+
+#bouton_importer_agenda:hover {
+    background-color: var(--primary-hover);
+}
+
+#bouton_exporter_agenda {
+    border: 1px solid var(--primary);
+    background-color: transparent;
+    color: var(--primary);
+}
+
+#bouton_exporter_agenda:hover {
+    background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+#bouton_import_export_fermer {
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+}
+
+#bouton_import_export_fermer:hover {
+    background-color: var(--surface-alt);
+}
+/* --- Message d'erreur --- */
+.ie-erreur {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--error);
+}
+
+.ie-erreur:empty {
+    display: none;
 }
 
 
