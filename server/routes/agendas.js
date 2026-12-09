@@ -41,11 +41,13 @@ function toJson(row, droit) {
 // Pour un agenda partagé avec moi, on ajoute son propriétaire (null pour mes agendas)
 router.get("/agendas", function (request, response) {
     const rows = agendasAccessibles(getIdUtilisateur(response));
+    const checkPartage = database.prepare("SELECT 1 FROM partage WHERE id_agenda = ? AND etat != 'refuse' LIMIT 1");
     response.json(rows.map(function (row) {
         const agenda = toJson(row, row.droit);
         agenda.proprietaire = row.droit === "proprietaire"
             ? null
             : { idUtilisateur: row.id_utilisateur, nom: row.nom_proprietaire, email: row.email_proprietaire };
+        agenda.estPartage = Boolean(checkPartage.get(row.id_agenda));
         return agenda;
     }));
 });
