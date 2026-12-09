@@ -15,6 +15,17 @@ function toPanelAgenda(agenda) {
     };
 }
 
+function afficherAgendas(liste) {
+    const estDansPartages = (a) => a.droit !== 'proprietaire' || a.estPartage;
+    const mesAgendas = liste.filter(a => !estDansPartages(a));
+    const agendasPartages = liste.filter(a => estDansPartages(a));
+
+    initAgendaPanel(calendar, 'agenda_list', mesAgendas.map(toPanelAgenda));
+    initAgendaPanel(calendar, 'shared_agenda_list', agendasPartages.map(toPanelAgenda));
+
+    document.getElementById('shared_agendas_section').hidden = agendasPartages.length === 0;
+}
+
 // Creates and shows the calendar
 const calendar = createCalendar('calendar');
 
@@ -31,8 +42,9 @@ calendar.render();
 
 const reponse = await fetch('/api/agendas');
 const agendas = await reponse.json();
-initAgendaPanel(calendar, 'agenda_list', agendas.map(toPanelAgenda));
-initSearch(calendar, 'agenda_list'); // Recherche d'activite
+//initAgendaPanel(calendar, 'agenda_list', agendas.map(toPanelAgenda));
+afficherAgendas(agendas);
+initSearch(calendar, 'agenda_panel'); // Recherche d'activite
 
 // When an invitation is accepted, the panel is rebuilt from the server.
 // We do not add the agenda by hand: the SSE message would rebuild the panel too and the agenda would appear twice.
@@ -44,17 +56,18 @@ async function rechargerAgendas() {
     if (!rep.ok) return;
     const liste = await rep.json();
 
-    const panel = document.getElementById('agenda_list');
     const agendasMasques = [];
-    panel.querySelectorAll('.agenda').forEach(div => {
+    document.querySelectorAll('#agenda_list .agenda, #shared_agenda_list .agenda').forEach(div => {
         if (!div.querySelector('input[type=checkbox]').checked) agendasMasques.push(div.id);
         calendar.getEventSourceById(div.id)?.remove();
     });
-    panel.innerHTML = '';
+    document.getElementById('agenda_list').innerHTML = '';
+    document.getElementById('shared_agenda_list').innerHTML = '';
 
-    initAgendaPanel(calendar, 'agenda_list', liste.map(toPanelAgenda));
+    afficherAgendas(liste);
+
     agendasMasques.forEach(id => {
-        const caseAgenda = document.querySelector(`#agenda_list .agenda[id="${id}"] input[type=checkbox]`);
+        const caseAgenda = document.querySelector(`#agenda_panel .agenda[id="${id}"] input[type=checkbox]`);
         if (caseAgenda) caseAgenda.click();
     });
 }

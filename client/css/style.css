@@ -1027,6 +1027,10 @@ a.bouton {
     text-align: center;
 }
 
+#agenda_panel h3 {
+    text-align: center;
+}
+
 /* --- View choice (radio buttons) --- */
 #choix_vue {
     border: none;
