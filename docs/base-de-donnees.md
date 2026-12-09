@@ -18,7 +18,8 @@ Au démarrage, le serveur :
 
 1. crée le fichier `data/agenda.db` s'il n'existe pas encore ;
 2. applique les **migrations** pas encore appliquées (voir partie 3) ;
-3. écoute sur https://localhost:3000.
+3. ajoute les comptes de test (`TestMathias@gmail.com`...) qui n'existent pas encore (script `server/initialize.js`) ;
+4. écoute sur https://localhost:3000.
 
 Le fichier `data/agenda.db` **n'est pas dans Git** : chacun a sa propre base sur sa machine, avec ses propres données de test.
 Arrêter le serveur ou l'ordinateur ne l'efface pas.
@@ -27,7 +28,8 @@ Arrêter le serveur ou l'ordinateur ne l'efface pas.
 
 | Commande | Effet |
 |---|---|
-| `npm start` | Crée / met à jour la base, puis démarre le serveur |
+| `npm start` | Crée / met à jour la base sans effacer les données, puis démarre le serveur |
+| `npm run db:rebuild` | **Efface toute la base** puis la recrée avec les comptes de test (le serveur doit être arrêté) |
 | `npm run db:reset` | **Efface toute la base** (le serveur doit être arrêté). Le prochain `npm start` la recrée (voir partie 5) |
 
 ### Voir le contenu de la base
